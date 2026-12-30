@@ -64,7 +64,7 @@ use clap::{Parser, Subcommand};
 #[command(
     name = "pengvin",
     version,
-    about = "Roto2FC AMD Linux 0.1, an unofficial build based on PengVIn: run an Xbox Series title natively on Linux"
+    about = "Roto2FC AMD Linux 0.2, an unofficial build based on PengVIn: run an Xbox Series title natively on Linux"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -592,6 +592,8 @@ fn dispatch(command: Command) -> Result<ExitCode> {
                 }
                 preferences.christmas_splash()
             }));
+            #[cfg(feature = "launcher")]
+            pengvin_menu::page::speak_spanish(gui::preferences::Preferences::load().is_ok_and(|preferences| pengvin_gui::locale::chosen(preferences.language()).code == "es"));
             pengvin_win32::achievements::set_active_profile(handoff.profile.as_deref());
             pengvin_win32::achievements::set_popups(handoff.settings.title.achievement_popups);
             pengvin_hle::modules::audio::sink::install_achievement_chime();

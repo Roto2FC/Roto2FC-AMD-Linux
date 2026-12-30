@@ -3773,6 +3773,62 @@ msgstr ""
 msgid "Open PengVIn"
 msgstr ""
 
+#: apps/pengvin/src/compare.rs
+msgid "Off"
+msgstr ""
+
+#: apps/pengvin/src/compare.rs
+msgid "A bit ahead"
+msgstr ""
+
+#: apps/pengvin/src/compare.rs
+msgid "Full ahead"
+msgstr ""
+
+#: apps/pengvin/src/compare.rs
+msgid "Fast submission"
+msgstr ""
+
+#: apps/pengvin/src/compare.rs
+msgid "Game on fast"
+msgstr ""
+
+#: apps/pengvin/src/compare.rs
+msgid "Fast handoff"
+msgstr ""
+
+#: apps/pengvin/src/compare.rs
+msgid "Spread tasks"
+msgstr ""
+
+#: apps/pengvin/src/compare.rs
+msgid "Fast Simulation"
+msgstr ""
+
+#: apps/pengvin/src/compare.rs
+msgid "Simulation in shootouts"
+msgstr ""
+
+#: apps/pengvin/src/compare.rs
+msgid "Only what you can't see"
+msgstr ""
+
+#: apps/pengvin/src/compare.rs
+msgid "Everything at once"
+msgstr ""
+
+#: apps/pengvin/src/compare.rs
+msgid "Skip cache flushes"
+msgstr ""
+
+#: apps/pengvin/src/compare.rs
+msgid "Stock improvements"
+msgstr ""
+
+#: apps/pengvin/src/compare.rs
+msgid "Untested improvements"
+msgstr ""
+
 #: apps/pengvin/src/graphics_ui/impact.rs
 msgid "Fills the screen or keeps the picture in a window."
 msgstr ""
@@ -5115,10 +5171,6 @@ msgstr ""
 
 #: apps/pengvin/src/graphics_ui.rs
 msgid "On"
-msgstr ""
-
-#: apps/pengvin/src/graphics_ui.rs
-msgid "Off"
 msgstr ""
 
 #: apps/pengvin/src/graphics_ui.rs
@@ -8894,6 +8946,10 @@ msgid "General"
 msgstr ""
 
 #: apps/pengvin/src/settings/layout.rs
+msgid "Roto2FC"
+msgstr ""
+
+#: apps/pengvin/src/settings/layout.rs
 msgid "Window"
 msgstr ""
 
@@ -9046,6 +9102,30 @@ msgid "Lets the Xbox Ally X use 45 W while it is plugged in. Needs CPU priority.
 msgstr ""
 
 #: apps/pengvin/src/settings.rs
+msgid "People on the street"
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "100% is how the game ships. With less, the CPU works less. It shows gradually. It doesn't change missions or the police."
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "Cars on the street"
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "100% is how the game ships. With less, the CPU works less. It shows gradually."
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "Textures per frame while aiming"
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "New textures per frame while you aim. 0: off, as the game ships. 150: our setting. Try it without half trigger, to see which of the two works."
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
 msgid "First person as the fourth step of the View button's camera, and an entry of the camera menu."
 msgstr ""
 
@@ -9054,11 +9134,79 @@ msgid "First person"
 msgstr ""
 
 #: apps/pengvin/src/settings.rs
-msgid "Higher frame rate in crowded streets. Distant and hidden people, traffic and sound update less often."
+msgid "Fewer polygons at speed"
 msgstr ""
 
 #: apps/pengvin/src/settings.rs
-msgid "Fast simulation"
+msgid "When driving fast in busy areas, anything past 15 meters switches to its simple models sooner. Nothing disappears sooner, and there are the same cars and the same people."
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "Less detail at speed"
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "When driving fast in busy areas, this reduces overall detail. Check whether signs pop in suddenly."
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "Less distant calculation at speed"
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "With \"Fast Simulation\", distant things update less often. It's suspended during chases."
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "Start speed (km/h)"
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "From this speed the reduction starts."
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "Max speed (km/h)"
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "At this speed the maximum reduction is reached. It's set to at least 5 km/h more than the start."
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "Minimum detail"
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "Fraction of the usual detail at max speed. With 1 the detail stays the same."
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "Seconds it holds"
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "How long the reduction holds when braking. Coming back takes four seconds once there is room, fifteen at most."
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "People, cars and sounds that are far away or out of sight update fewer times per second. Whoever is fighting you and what's near you, same as always."
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "Fast Simulation: only what you can't see"
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "\"Fast Simulation\" only saves on what's outside the camera and on what's still. Everything you see moves the same as always. Needs \"Fast Simulation\" on."
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "Fast Simulation in shootouts"
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "Below about 45 fps, \"Fast Simulation\" stops saving on most of the distant stuff. With this it keeps saving. Needs \"Fast Simulation\" on."
 msgstr ""
 
 #: apps/pengvin/src/settings.rs
@@ -9067,6 +9215,34 @@ msgstr ""
 
 #: apps/pengvin/src/settings.rs
 msgid "Fast lighting"
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "Spread loose tasks"
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "Several tasks that on your processor a single game thread handles are spread across whichever cores are free. PengVIn already does this on dual-cluster Ryzen chips."
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "The game forces the processor to write to memory, ahead of time, what it just prepared. The console needs that; a PC doesn't. The image is the same."
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "Full scheduler"
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "The work distribution PengVIn uses on dual-cluster Ryzen chips, in full: the simulation threads also help prepare the drawing. Requires closing and reopening the game."
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "Automatic comparison"
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "While you play, turns this page's options on and off, a few seconds each, and notes which gives more fps. Play a 5 to 10 minute shootout, with no limits or frame generation. It may cause a stutter when switching. Stock improvements: what the ones PengVIn ships give. Untested improvements: the ones its author left off without testing; save your game first and watch for image glitches."
 msgstr ""
 
 #: apps/pengvin/src/settings.rs
@@ -9187,6 +9363,106 @@ msgstr ""
 
 #: apps/pengvin/src/settings.rs
 msgid "Caps gameplay FPS while pause, map and settings menus use the display refresh rate."
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "Limit with weapon drawn"
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "On foot: when you draw your weapon, fps drops gradually to the limit and stays fixed there. When you holster it, it rises again."
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "Limit in car"
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "Driving: if fps drops near the limit, it stays fixed at it. Once there's margin again, it rises gradually."
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "Limit in car: fps"
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "Where it stays: 45, 40, 35 or 30. These are real fps: with frame generation at ×2, the counter shows double."
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "Step-down"
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "For both limits. If the game can't hold yours, it drops by itself to the step it can hold (40, 35 or 30), with no sudden jumps. When there's margin, it rises again."
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "Limit with weapon: fps"
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "How far it drops: 45, 40, 35 or 30. These are real fps: with frame generation at ×2, the counter shows double."
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "Limit with weapon: drop time"
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "How long it takes to drop to the limit, in milliseconds. Stock, 300."
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "Work a frame ahead"
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "The processor starts the next frame without waiting for the graphics card to finish the previous one. Aims for more fps in shootouts, at the cost of a bit more input lag."
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "Submission on fast cores"
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "PengVIn sends work to the graphics card from the processor's slow cores. This moves it to the fast ones, so the graphics card doesn't end up waiting."
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "Game on fast cores"
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "Always keeps the two threads that set the fps on the fast cores: the one that simulates the game and the one that draws it. Linux can put them on a slow one."
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "Simulation on fast cores"
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "Test: keeps the simulation on the fast cores."
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "Clear fast cores"
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "Moves PengVIn's unconfined helper threads to the slow cores to leave the fast cores free for the simulation."
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "The thread that sends work to the graphics card doesn't go to sleep between submissions, and the game's main threads and their helpers stay briefly awake when waiting: that way there's no need to wait for their core to wake up."
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "Immediate present"
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "Each image goes to the screen as soon as it's ready, without waiting its turn on the desktop. It's for FreeSync, and especially for frame generation. A screen tear may occasionally show."
 msgstr ""
 
 #: apps/pengvin/src/settings.rs
@@ -9898,6 +10174,14 @@ msgid "Set to 0 to release the DualSense triggers."
 msgstr ""
 
 #: apps/pengvin/src/settings.rs
+msgid "Half trigger while aiming"
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "On foot and with a firearm, even if you press L2 all the way, the game only gets half. Smooths the stutter when aiming. Doesn't affect the brake, the fishing rod, the binoculars, the grenades or the sniper scopes."
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
 msgid "Rumble strength"
 msgstr ""
 
@@ -10430,6 +10714,14 @@ msgid "Fast bcpack"
 msgstr ""
 
 #: apps/pengvin/src/settings.rs
+msgid "Stutter-free aiming"
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
+msgid "When aiming, spreads the texture load across several frames instead of doing it all at once. No fps are lost; textures take about two seconds to sharpen."
+msgstr ""
+
+#: apps/pengvin/src/settings.rs
 msgid "Include shared memory in core dumps. Large dumps can exhaust the title's memory limit."
 msgstr ""
 
@@ -10694,7 +10986,7 @@ msgid "Spin stick"
 msgstr ""
 
 #: apps/pengvin/src/settings.rs
-msgid "Aims and fires during each tour stop's spin: Steady holds the aim, Random aims on and off."
+msgid "Aims and fires during each tour stop's spin: Steady holds the aim, Random aims on and off; Rifle instead takes a rifle and makes the same 18 turns and aims, unfired, and writes each frame to the logs folder."
 msgstr ""
 
 #: apps/pengvin/src/settings.rs
@@ -11011,6 +11303,50 @@ msgstr ""
 
 #: crates/pengvin-core/src/hud.rs
 msgid "Bottom right"
+msgstr ""
+
+#: crates/pengvin-core/src/measurement/rush_hour.rs
+msgid "The frame rate was probably too low for the route"
+msgstr ""
+
+#: crates/pengvin-core/src/measurement/rush_hour.rs
+msgid "The car or the weapons did not load"
+msgstr ""
+
+#: crates/pengvin-core/src/measurement/rush_hour.rs
+msgid "The player did not get into the car"
+msgstr ""
+
+#: crates/pengvin-core/src/measurement/rush_hour.rs
+msgid "The player strayed from the route"
+msgstr ""
+
+#: crates/pengvin-core/src/measurement/rush_hour.rs
+msgid "The car crashed"
+msgstr ""
+
+#: crates/pengvin-core/src/measurement/rush_hour.rs
+msgid "Not all the C4 charges were placed"
+msgstr ""
+
+#: crates/pengvin-core/src/measurement/rush_hour.rs
+msgid "The pistol did not fire or reload in time"
+msgstr ""
+
+#: crates/pengvin-core/src/measurement/rush_hour.rs
+msgid "The C4 did not go off as planned"
+msgstr ""
+
+#: crates/pengvin-core/src/measurement/rush_hour.rs
+msgid "The police search did not start"
+msgstr ""
+
+#: crates/pengvin-core/src/measurement/rush_hour.rs
+msgid "The getaway car was too slow"
+msgstr ""
+
+#: crates/pengvin-core/src/measurement/rush_hour.rs
+msgid "The player, the car or the camera disappeared"
 msgstr ""
 
 #: crates/pengvin-game/src/frame_rate.rs
@@ -11738,6 +12074,18 @@ msgid "Random"
 msgstr ""
 
 #: crates/pengvin-runtime/src/route/tour.rs
+msgid "Rifle"
+msgstr ""
+
+#: crates/pengvin-runtime/src/route/tour.rs
+msgid "RifleCompare"
+msgstr ""
+
+#: crates/pengvin-runtime/src/route/tour.rs
+msgid "RifleLong"
+msgstr ""
+
+#: crates/pengvin-runtime/src/route/tour.rs
 msgid "Cycle"
 msgstr ""
 
@@ -11801,12 +12149,24 @@ msgstr ""
 msgid "Preset M"
 msgstr ""
 
+#: crates/pengvin-vk/src/settings.rs
+msgid "Stock"
+msgstr ""
+
+#: crates/pengvin-vk/src/settings.rs
+msgid "A bit"
+msgstr ""
+
 #: crates/pengvin-vk/src/topology.rs
 msgid "Split"
 msgstr ""
 
 #: crates/pengvin-vk/src/topology.rs
 msgid "All cores"
+msgstr ""
+
+#: crates/pengvin-vk/src/topology.rs
+msgid "Submission only"
 msgstr ""
 
 #: crates/pengvin-vk/src/upscaler/presets.rs

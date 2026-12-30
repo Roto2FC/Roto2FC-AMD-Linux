@@ -367,9 +367,9 @@ pub enum FrameAhead {
 }
 
 pengvin_core::choices!(rows FrameAhead {
-    FrameAhead::Own => "Como viene",
-    FrameAhead::Tail => "Un poco",
-    FrameAhead::Whole => "Entero",
+    FrameAhead::Own => "Stock",
+    FrameAhead::Tail => "A bit",
+    FrameAhead::Whole => "Full",
 });
 
 pengvin_core::bounded!(

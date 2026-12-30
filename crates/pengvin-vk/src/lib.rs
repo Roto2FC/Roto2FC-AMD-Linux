@@ -40,6 +40,10 @@ fn frame_generation_serves(state: vk::framegen::FrameGen, effect: bool) -> bool 
 
 /// Whether the title's frame generation is served now, after the swapchain had its chance to give
 /// it up. The boot estimate in the display report can be stale; this is the runtime truth.
+pub fn generated_frames() -> u64 {
+    vk::framegen::generated() + vk::dlssg::generated_frames()
+}
+
 pub fn frame_generation_running() -> bool {
     vk::dlssg::serving() || frame_generation_serves(vk::framegen::state().0, vk::framegen::effect_ready())
 }

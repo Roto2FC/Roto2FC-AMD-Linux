@@ -1,5 +1,5 @@
 use super::{
-    APPROACH, DEPARTURE, LAUNCH, Native, Natives, PARK, Ped, Point, World, call, cells, distance,
+    APPROACH, DEPARTURE, DOOR, ENTER, LAUNCH, Native, Natives, PARK, Ped, Point, World, call, cells, distance,
     f, flag, nearby, on_foot, pursuit, road,
 };
 
@@ -97,7 +97,7 @@ impl Lane {
                 &[other[0], other[1], u32::MAX as u64],
                 2,
             ));
-            if intercepts(&route, pos, velocity) && ambient(n, ped, other) {
+            if intercepts(&route, pos, velocity) && ambient(n, ped, other) && !used_by(n, ped, other) {
                 self.pending.push(lift(n, other, pos, route[0].at));
             }
         }
@@ -131,16 +131,22 @@ impl Lane {
             }
         }
         let way = way(t, at);
+        // Roto2FC: a car that waits beside the door is the one the player would get into.
+        let boarding = (ENTER - 2.5..DEPARTURE).contains(&t);
         let mut stops = Vec::new();
         for &(other, pos) in &self.cars {
             if distance(pos, at) > 70. || !flag(n, Native::DoesEntityExist, &other) {
+                continue;
+            }
+            if boarding && distance(pos, DOOR) < 7. && ambient(n, ped, other) && !used_by(n, ped, other) {
+                self.pending.push(lift(n, other, pos, at));
                 continue;
             }
             let car = Car::read(n, other, pos);
             let halted = self.halts.iter().any(|halt| halt.car == other);
             if let Some(metres) = car.room(&way, halted) {
                 stops.push((metres, other, pos, car.speed));
-            } else if car.blocks(&way) && ambient(n, ped, other) {
+            } else if car.blocks(&way) && ambient(n, ped, other) && !used_by(n, ped, other) {
                 self.pending.push(lift(n, other, pos, at));
             }
         }
@@ -210,6 +216,11 @@ impl Lane {
         }
         driver
     }
+}
+
+/// Whether the player is in `car` or getting into it: moving it would take the player along.
+fn used_by(n: &Natives<'_>, ped: Ped, car: Ped) -> bool {
+    super::vehicle_of(n, ped) == car
 }
 
 fn lift(n: &Natives<'_>, car: Ped, pos: [f32; 3], from: [f32; 3]) -> Pending {

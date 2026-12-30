@@ -2,6 +2,7 @@
 //! export has no summary field for come from its measured intervals through pengvin_core::bench_stats.
 
 use pengvin_core::bench_stats::{self, Segment};
+use pengvin_core::measurement::rush_hour::Failure;
 use pengvin_gui::locale::en;
 use serde_json::Value;
 use std::path::Path;
@@ -66,10 +67,15 @@ impl Default for Graph {
 pub struct RunDetails {
     pub rush_hour: Option<pengvin_core::measurement::rush_hour::Breakdown>,
     pub measurements: Measurements,
+    pub shown_fps: Option<f64>,
     pub graph: Graph,
     pub work: Vec<Fact>,
     pub system: Vec<Fact>,
     pub settings: Vec<Fact>,
+    /// The route stopped before its end, so the figures cover only the part measured until then.
+    pub stopped: bool,
+    /// What went wrong on the route, if the player did not stop it.
+    pub failure: Option<&'static str>,
 }
 
 /// A read or parse failure that the page shows instead of a report.
@@ -83,13 +89,21 @@ pub fn read(path: &Path) -> Result<RunDetails, String> {
 /// Reads anything shaped like a benchmark export; missing or malformed parts show as not recorded.
 pub fn parse(export: &Value) -> RunDetails {
     let (measurements, graph) = measurements_and_graph(export);
+    let aborted = export["evidence"]["events"].as_array().and_then(|events| events.iter().find(|event| event["event"] == "route_aborted"));
     RunDetails {
         rush_hour: export.pointer("/diagnosis/rush_hour").and_then(|v| serde_json::from_value(v.clone()).ok()),
         measurements,
+        shown_fps: shown_fps(&export["shown"]).filter(|_| export["evidence"]["provenance"]["frame_generation"] == true),
         graph,
         work: measured_work(export),
         system: system(export),
         settings: settings(export),
+        stopped: aborted.is_some(),
+        failure: aborted.and_then(|event| {
+            let failure: Failure = serde_json::from_value(event["failure"].clone()).ok()?;
+            let frames = measured(&export["evidence"]).map_or(Vec::new(), |(_, _, frames)| frames);
+            Some(failure.text(frames.iter().rev().map(|frame| frame.frame_ns)))
+        }),
     }
 }
 
@@ -186,6 +200,11 @@ fn measurements_and_graph(export: &Value) -> (Measurements, Graph) {
         measurements_from_summary(&export["statistics"]),
         Graph::default(),
     )
+}
+
+/// The average with the generated frames counted, from an export's `shown` figures.
+pub(super) fn shown_fps(shown: &Value) -> Option<f64> {
+    shown["mean_fps"].as_f64().filter(|fps| *fps > 0.0)
 }
 
 /// The summary fields an export publishes, for reports whose evidence carries no usable events.

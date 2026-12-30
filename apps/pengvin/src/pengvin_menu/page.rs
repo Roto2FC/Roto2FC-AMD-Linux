@@ -227,6 +227,15 @@ fn is_graphics_sid(sid: u32) -> bool {
     (FIRST_SID..FIRST_SID + (KEYS.len() + graphics::listed().len()) as u32).contains(&sid)
 }
 
+/// Shows the page in Spanish, or in English as it is written.
+pub(crate) fn speak_spanish(on: bool) {
+    es::set_spanish(on);
+}
+
+pub(crate) fn in_spanish() -> bool {
+    es::spoken()
+}
+
 /// The text of one of the page's own title or static description hashes.
 fn own_text(hash: u32) -> Option<&'static [u8]> {
     if hash == H_DESC_MARK && let Some(key) = marker::key() {
@@ -262,7 +271,7 @@ static ABOUT_STRINGS: OnceLock<AboutStrings> = OnceLock::new();
 
 fn about_strings() -> &'static AboutStrings {
     ABOUT_STRINGS.get_or_init(|| {
-        let ver_desc = leak_cstr(format!("Roto2FC AMD Linux 0.1, unofficial, based on PengVIn {}", env!("CARGO_PKG_VERSION")));
+        let ver_desc = leak_cstr(format!("Roto2FC AMD Linux 0.2, unofficial, based on PengVIn {}", env!("CARGO_PKG_VERSION")));
         let build_desc = leak_cstr(format!(
             "{GIT_HASH} ({COMMIT_DATE})\n{} {}",
             std::env::consts::OS,

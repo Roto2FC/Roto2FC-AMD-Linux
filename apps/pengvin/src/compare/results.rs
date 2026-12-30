@@ -90,23 +90,23 @@ impl Results {
             .map(|(option, pairs)| (option, judge(pairs)))
             .collect();
         if judged.is_empty() {
-            return (self.capped != 0).then(|| "Así no se puede comparar: hay un límite de fps puesto. Quítalo y juega otro rato.".to_owned());
+            return (self.capped != 0).then(|| "No comparison possible: an fps limit is on. Turn it off and play some more.".to_owned());
         }
         judged.sort_by(|(_, (a, _)), (_, (b, _))| b.total_cmp(a));
         let alone = judged.len() == 1;
-        let mut told = format!("Resultado con {} min de juego:", (self.played.as_secs() + 30) / 60);
+        let mut told = format!("Results after {} min of play:", (self.played.as_secs() + 30) / 60);
         for (option, (fps, verdict)) in &judged {
             let says = match verdict {
-                Verdict::Gives => "DA FPS",
-                Verdict::Takes => "QUITA FPS",
+                Verdict::Gives => "GIVES FPS",
+                Verdict::Takes => "COSTS FPS",
                 _ => continue,
             };
             told.push_str(&format!("\n{}: {} fps. {says}", label(*option), signed(*fps)));
         }
         for (verdict, says) in [
-            (Verdict::Nothing, "No se nota"),
-            (Verdict::Unsure, if alone { "Sin seguridad, juega más" } else { "Dudosas, pruébalas solas" }),
-            (Verdict::Few, "Faltan datos, juega más"),
+            (Verdict::Nothing, "No difference"),
+            (Verdict::Unsure, if alone { "Not sure yet, play more" } else { "Unclear, try them alone" }),
+            (Verdict::Few, "Not enough data, play more"),
         ] {
             let of: Vec<_> = judged.iter().filter(|(_, (_, one))| *one == verdict).map(|(option, _)| label(*option)).collect();
             if !of.is_empty() {
@@ -114,7 +114,7 @@ impl Results {
             }
         }
         if self.capped != 0 {
-            told.push_str("\nHubo ratos con un límite de fps: no cuentan.");
+            told.push_str("\nSome time was under an fps limit: it does not count.");
         }
         Some(told)
     }
@@ -147,7 +147,7 @@ fn judge(pairs: &[Pair]) -> (f64, Verdict) {
 }
 
 fn signed(fps: f64) -> String {
-    format!("{fps:+.1}").replace('.', ",")
+    format!("{fps:+.1}")
 }
 
 #[cfg(test)]
@@ -191,9 +191,9 @@ mod tests {
             assert_eq!(verdicts(&results), [Verdict::Gives, Verdict::Takes, Verdict::Nothing], "with {with}");
             let told = results.told(|option| LABELS[option]).unwrap();
             let lines: Vec<_> = told.lines().collect();
-            assert!(lines[0].starts_with("Resultado con ") && lines[1].starts_with("Una: +"), "{told}");
-            assert!(lines[1].ends_with(" fps. DA FPS") && lines[2].ends_with(" fps. QUITA FPS"), "{told}");
-            assert!(lines[2].starts_with("Otra: -") && lines[3..] == ["No se nota: Nada"], "{told}");
+            assert!(lines[0].starts_with("Results after ") && lines[1].starts_with("Una: +"), "{told}");
+            assert!(lines[1].ends_with(" fps. GIVES FPS") && lines[2].ends_with(" fps. COSTS FPS"), "{told}");
+            assert!(lines[2].starts_with("Otra: -") && lines[3..] == ["No difference: Nada"], "{told}");
         }
     }
 
@@ -202,7 +202,7 @@ mod tests {
         let few = play(4, [-0.2, 0.0, 0.0], 0.0, 0, true);
         assert_eq!(verdicts(&few), [Verdict::Few; 3]);
         let told = few.told(|option| LABELS[option]).unwrap();
-        assert!(told.ends_with("\nFaltan datos, juega más: Una, Nada, Otra") || told.ends_with("\nFaltan datos, juega más: Una, Otra, Nada"), "{told}");
+        assert!(told.ends_with("\nNot enough data, play more: Una, Nada, Otra") || told.ends_with("\nNot enough data, play more: Una, Otra, Nada"), "{told}");
         assert!(play(9, [-0.01, 0.0, 0.0], 0.15, 0, true).pairs.iter().all(|pairs| judge(pairs).1 != Verdict::Gives));
     }
 
@@ -216,7 +216,7 @@ mod tests {
             results.take(Stretch { number, turned, frames: 100, spent, longest: spent, cap_ns: 25_000_000 }, turned.is_some());
         }
         assert_eq!((results.capped, results.pairs.len()), (4, 0));
-        assert!(results.told(|option| LABELS[option]).unwrap().contains("límite de fps"));
+        assert!(results.told(|option| LABELS[option]).unwrap().contains("fps limit"));
         assert_eq!(Results::new().told(|option| LABELS[option]), None);
     }
 

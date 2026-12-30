@@ -1,10 +1,10 @@
-# Roto2FC AMD Linux 0.1
+# Roto2FC AMD Linux 0.2
 
 An unofficial build of PengVIn (`rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b` on Radicle) that takes work off the CPU. All credit for the port goes to lobo and the PengVIn contributors. This is not made or supported by them, so please don't report its bugs to them.
 
 It contains no game files. You need your own copy of the game.
 
-**First test version: it has only run on one PC** (14600KF, RX 9070 XT, 32 GB RAM at 3200, CachyOS).
+**Still a test version.** It is made on one PC (14600KF, RX 9070 XT, 32 GB RAM at 3200, CachyOS), and so far one other person has tried 0.1.
 
 ## Results
 
@@ -13,9 +13,16 @@ Same benchmark, 1440p, Series X settings, no frame generation:
 | | Average | 1% low |
 |---|---|---|
 | PengVIn 0.3.3 | 45.5 | 26.0 |
-| Roto2FC 0.1, as it comes | 58.5 | 34.7 |
+| Roto2FC | 59.6 | 33.6 |
 
-PengVIn's figure is the mean of two runs on its default settings, ours is one run. Your numbers will be different.
+Each figure is the mean of two runs. Ours were measured on 0.1, one on its default settings and one with a few options changed. 0.2 changes the launcher, the languages and the benchmark, nothing meant to change the frame rate. Your numbers will be different.
+
+## New in 0.2
+
+- New look for the launcher and the loading screen.
+- English and Spanish: it asks the first time, and the launcher, the in-game page and our options follow it.
+- The built-in benchmark (F6) could stop halfway: fixed at the pistol reload, the C4, getting into the car and the fast drive. If it still stops, it should show what it measured and why.
+- No Christmas theme.
 
 ## What changes
 
@@ -42,9 +49,9 @@ The built-in updater is disabled, so it can't replace this build with the offici
 You need what PengVIn needs: Linux, a CPU with AVX2 and an AMD RDNA 2, 3 or 4 card. PengVIn itself doesn't have to be installed.
 
 ```sh
-curl -LO https://github.com/Roto2FC/Roto2FC-AMD-Linux/releases/download/v0.1/Roto2FC-AMD-Linux-0.1.tar.zst
-tar xf Roto2FC-AMD-Linux-0.1.tar.zst
-cd Roto2FC-AMD-Linux-0.1
+curl -LO https://github.com/Roto2FC/Roto2FC-AMD-Linux/releases/download/v0.2/Roto2FC-AMD-Linux-0.2.tar.zst
+tar xf Roto2FC-AMD-Linux-0.2.tar.zst
+cd Roto2FC-AMD-Linux-0.2
 ./install.sh
 ```
 

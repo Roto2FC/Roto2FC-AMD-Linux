@@ -11,6 +11,7 @@ use std::sync::{Condvar, Mutex, Once, OnceLock};
 use std::time::{Duration, Instant};
 
 use pengvin_core::bench_stats::{self, Present, SegmentBoundary, ShaderObjectCache};
+use pengvin_core::measurement::rush_hour::Failure;
 use pengvin_gpu::frame::{
     PresentSample, PresentSamples, begin_present_drain, drain_present_samples, latest_present_id,
     start_present_sampling, stop_present_sampling, try_stop_present_sampling,
@@ -275,9 +276,16 @@ struct Producer {
     peak_vram: Option<u64>,
     next_memory: Instant,
     sampling: bool,
-    /// Whether frame generation served the title when sampling stopped: it may resume after.
+    /// The generated frames counted when the measured part began.
+    generated_before: Option<u64>,
+    /// Whether the measured part had generated frames, or for a run without a whole one, whether frame generation
+    /// served the title when sampling stopped: it may resume after.
     generated: Option<bool>,
     no_present_progress: bool,
+    /// The route stopped before its end.
+    route_aborted: bool,
+    /// It stopped because this step of Rush hour went wrong.
+    route_failure: Option<Failure>,
     /// The run's messages in order, not sent yet: only the pump and the run's flush send them.
     unsent: Vec<Message>,
 }
@@ -476,6 +484,7 @@ impl Producer {
             id: id.into(),
             origin,
             sampling,
+            generated_before: None,
             generated: None,
             lost: u64::from(!sampling),
             presents: Vec::new(),
@@ -490,6 +499,8 @@ impl Producer {
             peak_vram: None,
             next_memory: Instant::now(),
             no_present_progress: false,
+            route_aborted: false,
+            route_failure: None,
             unsent: Vec::new(),
         }
     }
@@ -749,8 +760,18 @@ fn session_event(run_id: &str, at_ns: u64, event: BenchmarkSessionEvent) {
             frame_generation: pengvin_gpu::frame_generation_running(),
         });
     }
+    count_generated(run, &event, pengvin_gpu::generated_frames());
     if take_session_event(run, at_ns, event) {
         sink.wake.notify_one();
+    }
+}
+
+/// Compares the count of generated frames at the ends of the measured part: generation can pause and resume within it.
+fn count_generated(run: &mut Producer, event: &BenchmarkSessionEvent, frames: u64) {
+    match event {
+        BenchmarkSessionEvent::MeasureOpened => run.generated_before = Some(frames),
+        BenchmarkSessionEvent::MeasureClosed => run.generated = run.generated_before.map(|before| frames > before),
+        _ => {}
     }
 }
 
@@ -806,7 +827,11 @@ fn take_session_event(run: &mut Producer, at_ns: u64, event: BenchmarkSessionEve
                 BenchmarkFlightEvent::SegmentStarted { segment } => EventKind::SegmentStarted { segment },
                 BenchmarkFlightEvent::SegmentEnded { segment } => EventKind::SegmentEnded { segment },
                 BenchmarkFlightEvent::CameraRetaken => EventKind::CameraRetaken,
-                BenchmarkFlightEvent::RouteAborted => EventKind::RouteAborted,
+                BenchmarkFlightEvent::RouteAborted { failure } => {
+                    run.route_aborted = true;
+                    run.route_failure = failure;
+                    EventKind::RouteAborted { failure }
+                }
                 BenchmarkFlightEvent::RunEnded { outcome } => {
                     run.no_present_progress =
                         matches!(outcome, BenchmarkRunOutcome::NoPresentProgress { .. });
@@ -837,11 +862,11 @@ fn stop_sampling(
     let generated = generation();
     let batch = stop(&run.id)?;
     run.sampling = false;
-    run.generated = Some(generated);
+    run.generated.get_or_insert(generated);
     Some(batch)
 }
 
-/// The run's last samples and whether frame generation served it, as read when sampling stopped.
+/// The run's last samples and whether frame generation served it.
 fn finish_sampling(
     run: &mut Producer,
     generation: impl Fn() -> bool,
@@ -899,6 +924,10 @@ fn frozen_results(
         samples,
         windows,
         hud_changes,
+        frame_generation: None,
+        shown_fps: None,
+        stopped: false,
+        failure: None,
     }
 }
 
@@ -1065,6 +1094,10 @@ fn recover(card: Card, run_id: &str, origin: BenchmarkOrigin, progress: &FlushPr
         samples: Vec::new(),
         windows: Vec::new(),
         hud_changes: Vec::new(),
+        frame_generation: None,
+        shown_fps: None,
+        stopped: false,
+        failure: None,
     };
     if !progress.shown.get() && catch_unwind(AssertUnwindSafe(|| (card.show)(empty()))).is_err() {
         if let Err(why) = (card.leave)() {
@@ -1138,6 +1171,7 @@ fn flush_run_on(sink: &BenchmarkSink, job: FinishJob, progress: &FlushProgress) 
     let FinishJob { mut run, silent, samples, hud_changes, generated } = job;
     let run_id = run.id.clone();
     let writing = sink.flush_writes(&mut run, samples, || {});
+    let mut shown_fps = None;
     if !run.focus_losses.is_empty() {
         let losses = std::mem::take(&mut run.focus_losses);
         sink.event(&mut run, sink.elapsed(), EventKind::FocusRun { losses });
@@ -1168,6 +1202,9 @@ fn flush_run_on(sink: &BenchmarkSink, job: FinishJob, progress: &FlushProgress) 
             }
             if !timestamps_ns.is_empty() {
                 timestamps_ns.sort_unstable();
+                shown_fps = bench_stats::summarize_intervals(timestamps_ns.windows(2).map(|w| w[1] - w[0]))
+                    .map(|summary| summary.mean_fps)
+                    .filter(|_| generated);
                 sink.event(&mut run, sink.elapsed(), EventKind::ShownRun {
                     timestamps_ns,
                     generated_count: generated_known.then_some(generated_count),
@@ -1182,6 +1219,10 @@ fn flush_run_on(sink: &BenchmarkSink, job: FinishJob, progress: &FlushProgress) 
         &run.boundaries,
         hud_changes,
     );
+    results.frame_generation = Some(generated);
+    results.shown_fps = shown_fps;
+    results.stopped = run.route_aborted;
+    results.failure = run.route_failure;
     if run.rush_hour
         && let Some(&measured) = results
             .windows

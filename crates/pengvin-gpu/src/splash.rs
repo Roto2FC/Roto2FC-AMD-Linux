@@ -59,12 +59,12 @@ static PROBE_TICK: AtomicU32 = AtomicU32::new(0);
 const PROBE_BOTTOM: f32 = 0.20;
 const PROBE_EVERY: u32 = 2;
 const VERSION_RGB: [u8; 3] = [78, 78, 84];
-/// The logo's red (`.cls-6` in splash.svg), also the load bar's fill.
-const LOGO_RED: [u8; 3] = [0xd0, 0x1b, 0x33];
+/// The logo's green, also the load bar's fill.
+const LOGO_GREEN: [u8; 3] = [0x5a, 0xff, 0xce];
 /// What the logo (transparent in splash.svg) is drawn on, and the screen around it.
 const LOGO_BACKGROUND: [u8; 3] = [0x11, 0x11, 0x11];
-/// The Christmas theme's page colour, under splash-xmas.svg.
-const CHRISTMAS_BACKGROUND: [u8; 3] = [0x3a, 0x15, 0x19];
+/// Roto2FC wears the same picture and colour with the Christmas theme on.
+const CHRISTMAS_BACKGROUND: [u8; 3] = LOGO_BACKGROUND;
 /// The launcher's Christmas theme is on: the splash wears it too.
 static CHRISTMAS: AtomicBool = AtomicBool::new(false);
 
@@ -186,7 +186,7 @@ fn bar_images(ctx: &'static VkContext) -> Option<(&'static NativeImage, &'static
     static BAR: OnceLock<Option<(NativeImage, NativeImage)>> = OnceLock::new();
     BAR.get_or_init(|| {
         upload(ctx, 1, 1, &[46, 46, 46, 46])
-            .and_then(|t| upload(ctx, 1, 1, &[LOGO_RED[0], LOGO_RED[1], LOGO_RED[2], 255]).map(|f| (t, f)))
+            .and_then(|t| upload(ctx, 1, 1, &[LOGO_GREEN[0], LOGO_GREEN[1], LOGO_GREEN[2], 255]).map(|f| (t, f)))
             .inspect_err(|e| tracing::warn!(error = %e, "splash: no load bar"))
             .ok()
     })
@@ -462,7 +462,7 @@ pub fn set_commit(commit: String) {
 fn version_image(ctx: &'static VkContext) -> Option<&'static NativeImage> {
     static LINE: OnceLock<Option<NativeImage>> = OnceLock::new();
     LINE.get_or_init(|| {
-        let text = lay::version_text(env!("CARGO_PKG_VERSION"), COMMIT.get().map(String::as_str))?;
+        let text = lay::version_text("0.2", None)?;
         let (w, h, rgba) = lay::text_pixels(&text, VERSION_RGB)?;
         tracing::info!(%text, "splash: version line");
         upload(ctx, w, h, &rgba)

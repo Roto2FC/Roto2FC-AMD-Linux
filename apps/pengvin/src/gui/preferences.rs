@@ -196,7 +196,8 @@ impl Preferences {
             "light" => Theme::Light,
             "dark" => Theme::Dark,
             "original" => Theme::Original,
-            _ => Theme::Christmas,
+            // Roto2FC has no Christmas theme: a preference saved by PengVIn shows the original.
+            _ => Theme::Original,
         }
     }
 
@@ -243,18 +244,19 @@ impl Preferences {
     /// On December 25 (`today` as year, month, day), puts on the Christmas theme once that year; the player can change
     /// it back and it stays changed. Whether it did.
     /// Whether `christmas_day` would turn the theme on today, as this window last read the file.
-    pub fn christmas_due(&self, (year, month, day): (i32, u32, u32)) -> bool {
-        (month, day) == (12, 25) && self.stored.christmas_year != year
+    /// Never in Roto2FC.
+    pub fn christmas_due(&self, _today: (i32, u32, u32)) -> bool {
+        false
     }
 
-    pub fn christmas_day(&mut self, (year, month, day): (i32, u32, u32)) -> Result<bool, Failure> {
-        if !self.christmas_due((year, month, day)) {
+    pub fn christmas_day(&mut self, today: (i32, u32, u32)) -> Result<bool, Failure> {
+        if !self.christmas_due(today) {
             return Ok(false);
         }
         // Another launcher window may have done it already: then the theme the player has now stays.
         self.update(|stored| {
-            if stored.christmas_year != year {
-                stored.christmas_year = year;
+            if stored.christmas_year != today.0 {
+                stored.christmas_year = today.0;
                 stored.theme = "christmas".to_owned();
             }
         })?;

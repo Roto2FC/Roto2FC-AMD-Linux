@@ -38,9 +38,9 @@ pub enum SendCores {
 }
 
 pengvin_core::choices!(rows SendCores {
-    SendCores::Slow => "Como viene",
-    SendCores::Sender => "Solo el envío",
-    SendCores::All => "Todos",
+    SendCores::Slow => "Stock",
+    SendCores::Sender => "Submission only",
+    SendCores::All => "All",
 });
 
 impl SendCores {

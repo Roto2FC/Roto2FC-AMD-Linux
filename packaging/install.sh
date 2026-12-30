@@ -2,7 +2,7 @@
 # Roto2FC AMD Linux: installs in ~/.local/share/Roto2FC and ~/.config/Roto2FC. It never writes to PengVIn's folders.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-version=0.1
+version=0.2
 root=${ROTO2FC_HOME:-$HOME/.local/share/Roto2FC}
 theirs_data=${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn
 theirs_config=${XDG_CONFIG_HOME:-$HOME/.config}/PengVIn/config.toml

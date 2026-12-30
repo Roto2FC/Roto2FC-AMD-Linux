@@ -88,6 +88,7 @@ fn show_benchmark_results(results: BenchmarkResults) -> Report {
             output_extent: source.output_extent_px,
             upscaler: source.upscaler,
             frame_generation: source.frame_generation,
+            shown_fps: results.shown_fps,
             shader_object_cache,
             cache: source.cache.map(|state| match state {
                 CacheState::Cold => "Cold".into(),
@@ -104,14 +105,17 @@ fn show_benchmark_results(results: BenchmarkResults) -> Report {
         origin: results.origin,
         samples: results.samples,
         windows: results.windows,
-        previous: reports.comparable(hud_level, &graphics),
+        // A run that stopped early is neither compared nor compared with.
+        previous: (!results.stopped).then(|| reports.comparable(hud_level, &graphics)).flatten(),
+        stopped: results.stopped,
+        failure: results.failure,
         system,
         settings,
         timestamp: None,
     });
     reports.shown = Some(ShownBenchmark {
         run_id: results.run_id,
-        summary: report.summary().cloned(),
+        summary: report.summary().filter(|_| !report.data.stopped).cloned(),
         hud_level,
         graphics,
     });

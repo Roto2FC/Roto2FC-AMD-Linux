@@ -83,7 +83,6 @@ struct AlertButtons {
 }
 
 pub static PENGVIN_LABEL_CSTR: &[u8] = b"PengVIn\0";
-pub static EXIT_LABEL_CSTR: &[u8] = b"Salir del juego\0";
 
 static GAME_BASE: AtomicUsize = AtomicUsize::new(0);
 static ORIG_PAGE_ON_ATTACH: AtomicUsize = AtomicUsize::new(0);
@@ -176,7 +175,7 @@ pub fn sidebar_label_override(node: usize) -> Option<(&'static [u8], bool)> {
     }
     if node == EXIT_TEXT_NODE.load(Ordering::Acquire) {
         return Some((
-            EXIT_LABEL_CSTR,
+            if super::page::in_spanish() { b"Salir del juego\0" } else { b"Quit Game\0" },
             EXIT_OVERRIDES.fetch_add(1, Ordering::Relaxed) == 0,
         ));
     }

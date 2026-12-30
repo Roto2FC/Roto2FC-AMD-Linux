@@ -4,6 +4,7 @@ use pengvin_core::bench_stats::{
     FrameSample, Hitch, Segment, SegmentStats, SegmentWindow, Summary, segment_stats,
 };
 use pengvin_core::measurement::benchmark::BenchmarkOrigin;
+use pengvin_core::measurement::rush_hour::Failure;
 pub use pengvin_core::measurement::benchmark::{BenchmarkResultsAction as ResultsAction, ResultsExport};
 
 use super::font::{Font, atlas_for_rows};
@@ -34,6 +35,8 @@ pub struct ResultsSettings {
     pub output_extent: Option<[u32; 2]>,
     pub upscaler: Option<String>,
     pub frame_generation: Option<bool>,
+    /// The average with the generated frames counted, when frame generation ran.
+    pub shown_fps: Option<f64>,
     pub cache: Option<String>,
     pub shader_object_cache: Option<String>,
 }
@@ -51,6 +54,10 @@ pub struct Results {
     pub system: SystemInfo,
     pub settings: ResultsSettings,
     pub timestamp: Option<String>,
+    /// The route stopped before its end, so its figures cover only the part measured until then.
+    pub stopped: bool,
+    /// It stopped because this step of Rush hour went wrong.
+    pub failure: Option<Failure>,
 }
 
 pub struct Report {
@@ -260,10 +267,11 @@ pub(super) fn paint(
     let body_bottom = footer - px(16);
     let data = &report.data;
     c.rect(0, 0, w, px(3), ACCENT);
-    let title = if data.rush_hour.is_some() {
-        "Rush hour"
-    } else {
-        "Benchmark results"
+    let title = match (data.rush_hour.is_some(), data.stopped) {
+        (true, false) => "Rush hour",
+        (true, true) => "Rush hour, stopped early",
+        (false, false) => "Benchmark results",
+        (false, true) => "Benchmark results, stopped early",
     };
     let title_width = c.heading(left, px(48), title, TEXT, Align::Left);
     let status = match export {
@@ -272,7 +280,13 @@ pub(super) fn paint(
         ResultsExport::Failed => "Save failed".to_owned(),
         ResultsExport::Unconfirmed => "Save not confirmed".to_owned(),
     };
-    let status_width = right - left - title_width - px(32);
+    let mut status_width = right - left - title_width - px(32);
+    if let Some(failure) = data.failure {
+        let frames = data.samples.iter().rev().filter(|sample| sample.segment == Segment::Measured);
+        let why = failure.text(frames.map(|sample| sample.frame_ns));
+        let why = c.fit_text(Font::Label, why, status_width - px(16));
+        status_width -= px(16) + c.text(left + title_width + px(16), px(48), Font::Label, &why, MUTED, Align::Left, 0);
+    }
     if let Some(timestamp) = &data.timestamp {
         let timestamp = c.fit_text(Font::Label, timestamp, status_width);
         c.text(
@@ -524,9 +538,11 @@ pub(super) fn paint(
         .map_or([None; 3], |detail| detail.segment_fps);
     if let Some(rush) = &data.rush_hour {
         let x = left + px(48);
-        for (i, scene) in rush.scenes.iter().enumerate() {
-            let start = x + (graph_right - x) * scene.start_s as i32 / rush.total.end_s as i32;
-            let end = x + (graph_right - x) * scene.end_s as i32 / rush.total.end_s as i32;
+        // The same time range as the graph above it: a route that stopped early ends the strip where it stopped.
+        let span = rush.total.end_s.max(1) as i32;
+        for (i, scene) in rush.scenes.iter().enumerate().filter(|(_, scene)| scene.end_s > scene.start_s) {
+            let start = x + (graph_right - x) * scene.start_s as i32 / span;
+            let end = x + (graph_right - x) * scene.end_s as i32 / span;
             let ink = if i % 2 == 0 { ACCENT } else { TEXT };
             c.rect(start, route_y + px(4), end - start - px(2), px(3), ink);
             let text = c.fit_text(Font::Label, &scene.name, end - start - px(4));
@@ -574,9 +590,10 @@ pub(super) fn paint(
         ("Upscaler", data.settings.upscaler.clone()),
         (
             "Frame gen.",
-            data.settings
-                .frame_generation
-                .map(|enabled| if enabled { "On" } else { "Off" }.into()),
+            match data.settings.shown_fps {
+                Some(fps) => Some(format!("On, {fps:.1} FPS")),
+                None => data.settings.frame_generation.map(|enabled| if enabled { "On" } else { "Off" }.into()),
+            },
         ),
         if let Some(cache) = &data.settings.shader_object_cache {
             ("Shader objects", Some(cache.clone()))
@@ -942,7 +959,7 @@ fn draw_timelines(
             [top, top + plot_height],
         );
         if let Some(rush) = &data.rush_hour {
-            for scene in &rush.scenes[1..] {
+            for scene in rush.scenes[1..].iter().filter(|scene| scene.end_s > scene.start_s) {
                 let x = timeline.at_x(timeline.start_ns + scene.start_s as u64 * 1_000_000_000);
                 c.rect(x, top, px(1).max(1), plot_height, TEXT.alpha(92));
             }

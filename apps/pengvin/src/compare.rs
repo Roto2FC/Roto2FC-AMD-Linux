@@ -45,21 +45,21 @@ pub enum CompareLive {
 }
 
 pengvin_core::choices!(rows CompareLive {
-    CompareLive::Off => "No",
-    CompareLive::All => "Todas",
-    CompareLive::FrameAheadTail => "Adelantar un poco",
-    CompareLive::FrameAheadWhole => "Adelantar entero",
-    CompareLive::SendCores => "Envío rápido",
-    CompareLive::MainOnFast => "Juego en rápidos",
-    CompareLive::QuickHandoffs => "Relevo rápido",
-    CompareLive::ShareTasks => "Repartir tareas",
-    CompareLive::FastSimulation => "Simulación rápida",
-    CompareLive::SteadySimulation => "Simulación en tiroteos",
-    CompareLive::UnseenSimulation => "Solo lo que no ves",
-    CompareLive::Together => "Todo a la vez",
-    CompareLive::CacheFlush => "Sin volcar la caché",
-    CompareLive::CutsInUse => "Mejoras de serie",
-    CompareLive::CutsWaiting => "Mejoras sin estrenar",
+    CompareLive::Off => "Off",
+    CompareLive::All => "All",
+    CompareLive::FrameAheadTail => "A bit ahead",
+    CompareLive::FrameAheadWhole => "Full ahead",
+    CompareLive::SendCores => "Fast submission",
+    CompareLive::MainOnFast => "Game on fast",
+    CompareLive::QuickHandoffs => "Fast handoff",
+    CompareLive::ShareTasks => "Spread tasks",
+    CompareLive::FastSimulation => "Fast Simulation",
+    CompareLive::SteadySimulation => "Simulation in shootouts",
+    CompareLive::UnseenSimulation => "Only what you can't see",
+    CompareLive::Together => "Everything at once",
+    CompareLive::CacheFlush => "Skip cache flushes",
+    CompareLive::CutsInUse => "Stock improvements",
+    CompareLive::CutsWaiting => "Untested improvements",
 });
 
 struct Live {
@@ -256,7 +256,7 @@ pub(crate) fn told() -> Option<String> {
     let results = RESULTS.lock().ok()?;
     let mut told = results.told(|option| CompareLive::ALL[option + 2].label())?;
     if results.played() >= ENOUGH {
-        told.push_str("\nHa terminado: todo vuelve a estar como lo tenías.");
+        told.push_str("\nFinished: everything is back the way you had it.");
     }
     Some(told)
 }

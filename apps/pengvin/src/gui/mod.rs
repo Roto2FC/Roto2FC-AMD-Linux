@@ -536,6 +536,9 @@ impl App {
         self.fill_mods(None);
         self.fill_photos(false);
         self.show_draft();
+        if !cfg!(test) && self.state.borrow().first_run && self.state.borrow().preferences.language().is_empty() {
+            self.app().set_language_open(true);
+        }
         self.welcome_if_new();
         self.go_on_with_preview();
     }
@@ -2372,6 +2375,13 @@ impl App {
         self.preference_saved(saved);
     }
 
+    /// The first start's pick, saved so it is not asked again.
+    fn pick_language(&self, code: &str) {
+        let saved = self.state.borrow_mut().preferences.set_language(code);
+        self.app().set_language_open(false);
+        self.preference_saved(saved);
+    }
+
     /// The language menu's pick: the first choice follows the desktop, the others are the languages in order.
     fn set_language(&self, index: i32) {
         let code = usize::try_from(index - 1).ok().and_then(|index| locale::languages().get(index)).map_or("", |language| language.code);
@@ -2696,6 +2706,8 @@ impl App {
         app.on_set_theme(move |theme| me.set_theme(theme));
         let me = self.clone();
         app.on_set_language(move |index| me.set_language(index));
+        let me = self.clone();
+        app.on_pick_language(move |code| me.pick_language(&code));
         let me = self.clone();
         app.on_set_snow(move |on| me.set_snow(on));
         let me = self.clone();
@@ -3058,6 +3070,14 @@ fn screenshots(app: &App, surface: &pengvin_gui::Offscreen, folder: &Path) -> st
         println!("{}", path.display());
         Ok(())
     };
+    app.app().set_language_open(true);
+    capture("language")?;
+    app.app().set_language_open(false);
+    for (name, theme) in [("home-original", Theme::Original), ("home-light", Theme::Light)] {
+        app.ui.global::<Ink>().set_theme(theme);
+        capture(name)?;
+    }
+    app.ui.global::<Ink>().set_theme(app.state.borrow().preferences.theme());
     for (name, page) in pages {
         app.app().set_page(page);
         if page == Page::Captures { app.fill_captures(true); }

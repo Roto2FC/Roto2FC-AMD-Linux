@@ -163,6 +163,9 @@ export global App {
     // The first run, held in PengVIn until Finish: the title folder, saves to bring, and the graphics Quick settings
     // holds.
     in-out property <bool> welcome-open;
+    // The first start asks for the language before anything else.
+    in-out property <bool> language-open;
+    callback pick-language(string);
     in-out property <int> welcome-step;
     changed welcome-step => { GraphicsHelp.dismiss(); }
     in property <string> welcome-game;
@@ -849,8 +852,8 @@ component LightBulb inherits Rectangle {
     in property <length> step;
     in property <float> t;
     in property <length> drop;
-    property <color> plain: mod(self.index, 2) == 0 ? #fff3d6 : #3ee07f;
-    property <color> base: #ff3347.mix(self.plain, self.redness);
+    property <color> plain: mod(self.index, 2) == 0 ? #ffffff : #2f9c7f;
+    property <color> base: #5affce.mix(self.plain, self.redness);
     // Each bulb's own pace and phase, from its index; red bulbs pulse faster and brighter.
     property <float> pace: (1 + 1.6 * self.redness) * (0.7 + 0.6 * abs(sin(self.index * 37.1deg)));
     property <float> glow: 0.5 + 0.5 * sin((self.t * self.pace + self.index * 1.7) * 1rad);
@@ -1537,7 +1540,7 @@ component HomePage inherits Rectangle {
                     opacity: root.bands;
                     viewbox-x: self.x0; viewbox-y: 78; viewbox-width: 1860 + 480 - self.x0; viewbox-height: 1274;
                     // The colour of the sun, or of the moon's darker side.
-                    property <color> tone: App.on-unstable ? #8495b8 : #d11430;
+                    property <color> tone: App.on-unstable ? #2f9c7f : #5affce;
                     fill: @linear-gradient(90deg, self.tone.transparentize(96%) 0%, self.tone.transparentize(80%) self.arc * 45%,
                         self.tone.transparentize(86%) self.arc * 100%, self.tone.transparentize(86%) 100%);
                     commands: self.band(936.35, 1035.42);
@@ -1554,7 +1557,7 @@ component HomePage inherits Rectangle {
                 Path {
                     x: bands.x; y: bands.y; width: bands.width; height: bands.height; opacity: bands.opacity;
                     viewbox-x: bands.viewbox-x; viewbox-y: 78; viewbox-width: bands.viewbox-width; viewbox-height: 1274;
-                    property <color> tone: bands.tone.mix(#2fa35e, 1 - Ink.festive);
+                    property <color> tone: bands.tone.mix(#ffffff, 1 - Ink.festive);
                     fill: @linear-gradient(90deg, self.tone.transparentize(96%) 0%, self.tone.transparentize(80%) bands.arc * 45%,
                         self.tone.transparentize(86%) bands.arc * 100%, self.tone.transparentize(86%) 100%);
                     commands: bands.band(625.56, 737.55) + bands.band(1112.99, 1183.1);
@@ -1564,7 +1567,7 @@ component HomePage inherits Rectangle {
                 Path {
                     x: bands.x; y: bands.y; width: bands.width; height: bands.height; opacity: bands.opacity;
                     viewbox-x: bands.viewbox-x; viewbox-y: 78; viewbox-width: bands.viewbox-width; viewbox-height: 1274;
-                    property <color> tone: bands.tone.mix(#f4efe8, 1 - Ink.festive);
+                    property <color> tone: bands.tone.mix(#5affce, 1 - Ink.festive);
                     fill: @linear-gradient(90deg, self.tone.transparentize(96%) 0%, self.tone.transparentize(80%) bands.arc * 45%,
                         self.tone.transparentize(86%) bands.arc * 100%, self.tone.transparentize(86%) 100%);
                     commands: bands.band(777.44, 876.51) + bands.band(1273.9, 1344);
@@ -2231,19 +2234,13 @@ component SettingsPage inherits Rectangle {
                 Row { title: Locale.t("Language"); control-width: 360px;
                     Select { model: App.languages; current-index: App.language-index; max-rows: 5; picked(index) => { App.set-language(index); } }
                 }
-                Row { title: Locale.t("Theme"); control-width: 360px; divider: App.has-install || Ink.theme == Theme.christmas;
+                Row { title: Locale.t("Theme"); control-width: 360px; divider: App.has-install;
                     Segmented {
                         label: Locale.t("Theme");
-                        model: [Locale.t("Original"), Locale.t("Light"), Locale.t("Dark"), Locale.t("Christmas")];
-                        current: Ink.theme == Theme.light ? 1 : Ink.theme == Theme.dark ? 2 : Ink.theme == Theme.christmas ? 3 : 0;
-                        picked(index) => { App.set-theme(index == 1 ? Theme.light : index == 2 ? Theme.dark : index == 3 ? Theme.christmas : Theme.original); }
+                        model: [Locale.t("Original"), Locale.t("Light"), Locale.t("Dark")];
+                        current: Ink.theme == Theme.light ? 1 : Ink.theme == Theme.dark ? 2 : 0;
+                        picked(index) => { App.set-theme(index == 1 ? Theme.light : index == 2 ? Theme.dark : Theme.original); }
                     }
-                }
-                if Ink.theme == Theme.christmas: Row { title: Locale.t("Falling snow");
-                    HorizontalLayout { alignment: end; Toggle { checked: Ink.snow; label: Locale.t("Falling snow"); toggled(on) => { App.set-snow(on); } } }
-                }
-                if Ink.theme == Theme.christmas: Row { title: Locale.t("Christmas splash screen"); help: Locale.t("The title opens with the Christmas logo."); divider: App.has-install;
-                    HorizontalLayout { alignment: end; Toggle { checked: Ink.christmas-splash; label: Locale.t("Christmas splash screen"); toggled(on) => { App.set-christmas-splash(on); } } }
                 }
                 if App.has-install: Row { title: Locale.t("Application menu"); help: Locale.t("Start PengVIn from your desktop’s app list."); divider: false;
                     HorizontalLayout { alignment: end;
@@ -3271,6 +3268,35 @@ component WelcomeComponent inherits Rectangle {
             }
         }
         if root.divider: Rectangle { height: 1px; background: Ink.line-soft; }
+    }
+}
+
+component LanguageChoice inherits Pressable {
+    in property <string> name;
+    height: 64px; horizontal-stretch: 1; feedback-radius: Ink.card-radius;
+    accessible-role: button; accessible-label: root.name;
+    Rectangle {
+        border-radius: Ink.card-radius; border-width: 2px;
+        border-color: root.hovered || root.has-focus ? Ink.accent : Ink.line; background: Ink.raised;
+        Text { text: root.name; color: Ink.text; font-size: Ink.section-size; font-weight: Ink.semibold; horizontal-alignment: center; vertical-alignment: center; }
+    }
+}
+
+// Asked once, while no language has been picked. It speaks both, so it goes through no translation.
+component LanguagePage inherits Rectangle {
+    background: Ink.page; border-radius: Ink.window-radius;
+    TouchArea {}
+    VerticalLayout {
+        width: min(parent.width - Ink.page-padding * 2, 560px); x: (parent.width - self.width) / 2;
+        alignment: center; spacing: Ink.space-6;
+        HorizontalLayout { alignment: center; Image { source: @image-url("../assets/brand/lockup-penguin.svg"); image-fit: contain; width: 292px; height: 200px; } }
+        HorizontalLayout { alignment: center; Wordmark { size: 56px; } }
+        Text { text: "Choose your language  ·  Elige tu idioma"; color: Ink.muted; font-size: Ink.section-size; horizontal-alignment: center; }
+        HorizontalLayout {
+            spacing: Ink.space-4;
+            english := LanguageChoice { name: "English"; init => { self.focus(); } activate => { App.pick-language("en"); } }
+            LanguageChoice { name: "Español"; activate => { App.pick-language("es"); } }
+        }
     }
 }
 
@@ -4840,7 +4866,7 @@ component FluxerModal inherits Modal {
 
 export component AppWindow inherits FramedWindow {
     callback minimize-requested <=> root.request-minimize;
-    title: "Roto2FC AMD Linux 0.1 (based on PengVIn)";
+    title: "Roto2FC AMD Linux 0.2 (based on PengVIn)";
     preferred-width: 1360px; preferred-height: 860px;
     min-width: 1100px; min-height: 700px;
     // The opening, started by Rust once the first frame shows. On Home it plays in place: the sun with the penguin
@@ -5074,6 +5100,7 @@ export component AppWindow inherits FramedWindow {
         width: parent.width; height: parent.height;
         window-action(command) => { root.handle-window-action(command); }
     }
+    if App.language-open: LanguagePage { width: parent.width; height: parent.height; }
     if App.setup-open: SetupModal {
         width: parent.width; height: parent.height;
         gone => { App.setup-open = false; }

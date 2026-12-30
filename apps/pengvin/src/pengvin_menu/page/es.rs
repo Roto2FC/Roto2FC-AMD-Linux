@@ -6,7 +6,21 @@ use std::collections::BTreeMap;
 
 static DONE: Mutex<BTreeMap<&'static [u8], &'static [u8]>> = Mutex::new(BTreeMap::new());
 
+/// Whether the page is shown in Spanish: the launcher's language, said before the title starts.
+static SPANISH: AtomicBool = AtomicBool::new(cfg!(test));
+
+pub(super) fn set_spanish(on: bool) {
+    SPANISH.store(on, Ordering::Relaxed);
+}
+
+pub(super) fn spoken() -> bool {
+    SPANISH.load(Ordering::Relaxed)
+}
+
 pub(super) fn text(shown: &'static [u8]) -> &'static [u8] {
+    if !spoken() {
+        return shown;
+    }
     if let Some(&spanish) = DONE.lock().unwrap_or_else(|e| e.into_inner()).get(shown) {
         return spanish;
     }
@@ -17,7 +31,8 @@ pub(super) fn text(shown: &'static [u8]) -> &'static [u8] {
 }
 
 /// Lines around a value: what stands before and after it, in English and in Spanish.
-const AROUND: [([&str; 2], [&str; 2]); 9] = [
+const AROUND: [([&str; 2], [&str; 2]); 10] = [
+    (["Results after ", " min of play:"], ["Resultado con ", " min de juego:"]),
     (["[i] ", ""], ["[i] ", ""]),
     (["Restart required. Current: ", "."], ["Hay que reiniciar. Ahora: ", "."]),
     (["Current: ", ". Moving the slider replaces this setting."], ["Ahora: ", ". Si mueves la barra, lo cambias."]),
@@ -43,6 +58,9 @@ fn line(shown: &str) -> String {
     if let Some((button, does)) = shown.split_once(" works as ") {
         return format!("{} funciona como {}.", line(button), line(does.trim_end_matches('.')));
     }
+    if let Some(told) = compared(shown) {
+        return told;
+    }
     AROUND
         .iter()
         .find_map(|([before, after], [antes, despues])| {
@@ -50,6 +68,20 @@ fn line(shown: &str) -> String {
             Some(format!("{antes}{}{despues}", line(value)))
         })
         .unwrap_or_else(|| shown.to_owned())
+}
+
+/// A line of the comparison's results: an option with its fps, or the options that share a verdict.
+fn compared(shown: &str) -> Option<String> {
+    for (english, spanish) in [("GIVES FPS", "DA FPS"), ("COSTS FPS", "QUITA FPS")] {
+        if let Some((option, fps)) = shown.strip_suffix(english).and_then(|rest| rest.split_once(": ")) {
+            return Some(format!("{}: {}{spanish}", line(option), fps.replacen('.', ",", 1)));
+        }
+    }
+    let (says, options) = shown.split_once(": ")?;
+    ["No difference", "Not sure yet, play more", "Unclear, try them alone", "Not enough data, play more"].contains(&says).then(|| {
+        let options: Vec<_> = options.split(", ").map(line).collect();
+        format!("{}: {}", line(says), options.join(", "))
+    })
 }
 
 /// A text of the table, or a heading: one of its texts in capitals.
@@ -64,10 +96,15 @@ fn whole(shown: &str) -> Option<String> {
 }
 
 static TABLE: &[(&str, &str)] = &[
+    ("\"Fast Simulation\" only saves on what's outside the camera and on what's still. Everything you see moves the same as always. Needs \"Fast Simulation\" on.", "«Simulación rápida» solo ahorra en lo que queda fuera de la cámara y en lo que está quieto. Todo lo que ves se mueve igual que siempre. Necesita «Simulación rápida» encendida."),
     ("* From the base config.", "* De la configuración base."),
+    ("100% is how the game ships. With less, the CPU works less. It shows gradually.", "100 % es lo que trae el juego. Con menos, el procesador trabaja menos. Se nota poco a poco."),
+    ("100% is how the game ships. With less, the CPU works less. It shows gradually. It doesn't change missions or the police.", "100 % es lo que trae el juego. Con menos, el procesador trabaja menos. Se nota poco a poco. No cambia las misiones ni la policía."),
     ("16-bit history", "Historial de 16 bits"),
     ("2x adds one frame between rendered frames and 3x adds two.", "×2 añade una imagen entre fotogramas reales y ×3 añade dos."),
     ("A DualSense's triggers resist and vibrate as the title asks: off, they stay free.", "Los gatillos del DualSense ofrecen resistencia y vibran cuando el juego lo pide. Apagado, quedan libres."),
+    ("A bit", "Un poco"),
+    ("A bit ahead", "Adelantar un poco"),
     ("A higher limit may keep more nearby cars at full detail at once.", "Un límite más alto puede mantener más coches cercanos con todo el detalle."),
     ("A higher multiplier can raise displayed FPS but also takes more GPU time.", "Un multiplicador más alto puede subir los fps en pantalla, pero gasta más gráfica."),
     ("A larger budget may keep more hairstyles detailed in crowded scenes.", "Con más memoria puede haber más peinados detallados en escenas con gente."),
@@ -111,11 +148,13 @@ static TABLE: &[(&str, &str)] = &[
     ("Adjusts the definition of fine textures.", "Ajusta la definición de las texturas finas."),
     ("Advanced", "Avanzados"),
     ("Aim Sensitivity", "Sensibilidad al apuntar"),
+    ("Aims for more fps in shootouts. \"A bit\" adds almost no input lag; \"Full\" adds up to one frame.", "Busca más fps en tiroteos. «Un poco» casi no añade retraso al mando; «Entero» añade hasta un fotograma."),
     ("Aims to keep the same colours and contrast with a faster grading method.", "Busca los mismos colores y contraste con un método más rápido."),
     ("All", "Todos"),
     ("All add-ons", "Todos los complementos"),
     ("Alpha transmission", "Transparencia del cristal"),
     ("Also controls the screen colour gradient.", "También controla el degradado de color de la pantalla."),
+    ("Always keeps the two threads that set the fps on the fast cores: the one that simulates the game and the one that draws it. Linux can put them on a slow one.", "Deja siempre en los núcleos rápidos los dos hilos que marcan los fps: el que simula el juego y el que lo dibuja. Linux puede ponerlos en uno lento."),
     ("Ambient lighting quality", "Luz ambiental"),
     ("Anti-Aliasing", "Suavizado de bordes"),
     ("Applies on next launch.", "Se aplica al volver a abrir el juego."),
@@ -125,14 +164,17 @@ static TABLE: &[(&str, &str)] = &[
     ("Are you sure you want to exit the game?", "¿Seguro que quieres salir del juego?"),
     ("Aspect Ratio", "Relación de aspecto"),
     ("At the same resolution, switching modes usually has little effect on FPS.", "A la misma resolución, cambiar de modo casi no afecta a los fps."),
+    ("At this speed the maximum reduction is reached. It's set to at least 5 km/h more than the start.", "A esta velocidad se alcanza la reducción máxima. Se usa al menos 5 km/h más que el inicio."),
     ("Auto", "Automático"),
     ("Auto can speed up selected effects and On tries all compatible shaders.", "En automático acelera algunos efectos; encendido prueba todos los compatibles."),
     ("Auto uses AMD's choice for this card.", "En automático usa el que AMD elige para esta gráfica."),
     ("Auto uses Wayland except under gamescope, where HDR needs an X11 window.", "En automático usa Wayland, salvo con gamescope, donde el HDR necesita X11."),
     ("Auto uses the default output’s speaker layout and falls back to stereo.", "En automático usa los altavoces de la salida de audio y, si no puede, estéreo."),
+    ("Automatic comparison", "Comparar solo"),
     ("BENCHMARK", "PRUEBA DE RENDIMIENTO"),
     ("Background controller input", "Mando en segundo plano"),
     ("Balanced", "Equilibrado"),
+    ("Below about 45 fps, \"Fast Simulation\" stops saving on most of the distant stuff. With this it keeps saving. Needs \"Fast Simulation\" on.", "Por debajo de unos 45 fps, «Simulación rápida» deja de ahorrar en buena parte de lo lejano. Con esto sigue ahorrando. Necesita «Simulación rápida» encendida."),
     ("Benchmark unavailable.", "Prueba de rendimiento no disponible."),
     ("Blends in more of the past image to steady detail, risking trails behind cars.", "Mezcla más imagen anterior para fijar el detalle, con riesgo de estelas tras los coches."),
     ("Blends in more or less of the enhanced image, including colour and texture.", "Mezcla más o menos la imagen mejorada, con su color y su textura."),
@@ -159,6 +201,7 @@ static TABLE: &[(&str, &str)] = &[
     ("CANCEL", "CANCELAR"),
     ("CONFIRM", "CONFIRMAR"),
     ("CONTINUE", "CONTINUAR"),
+    ("COSTS FPS", "QUITA FPS"),
     ("Calms the grain in water reflections, most of all in water far away.", "Quita grano de los reflejos del agua, sobre todo a lo lejos."),
     ("Camera and HUD", "Cámara y HUD"),
     ("Camera turn speed.", "Velocidad de giro de la cámara."),
@@ -171,6 +214,7 @@ static TABLE: &[(&str, &str)] = &[
     ("Caps gameplay FPS for steadier motion while menus follow the screen refresh.", "Limita los fps del juego para que vaya más estable. Los menús siguen a la pantalla."),
     ("Capture Performance", "Capturar el rendimiento"),
     ("Captures", "Capturas"),
+    ("Cars on the street", "Coches en la calle"),
     ("Centered", "En el centro"),
     ("Changes apply on the next launch.", "Los cambios se aplican al volver a abrir el juego."),
     ("Changes colours and contrast, most visible in skin tones and shaded areas.", "Cambia colores y contraste, sobre todo en la piel y las zonas en sombra."),
@@ -194,6 +238,7 @@ static TABLE: &[(&str, &str)] = &[
     ("Choose a playthrough to see its saves.", "Elige una historia para ver sus partidas guardadas."),
     ("Cinematic", "Cine"),
     ("Cleaning up those reflections takes more than twice the GPU time.", "Limpiar esos reflejos cuesta más del doble de gráfica."),
+    ("Clear fast cores", "Despejar núcleos rápidos"),
     ("Colour Filter", "Filtro de color"),
     ("Combines recent frames to keep fine patterns from flickering during motion.", "Combina fotogramas recientes para que lo fino no parpadee al moverse."),
     ("Console", "Consola"),
@@ -239,7 +284,14 @@ static TABLE: &[(&str, &str)] = &[
     ("Disabling the blur can save GPU time, especially at high resolution.", "Quitarlo puede ahorrar gráfica, sobre todo a mucha resolución."),
     ("Disabling the distortion can save a little GPU time in hot scenes.", "Quitar la distorsión puede ahorrar un poco de gráfica en escenas de calor."),
     ("Discord default", "El de Discord"),
+    ("Distant people and cars, or ones out of sight, move with fewer steps per second.", "La gente y los coches lejanos o fuera de la vista se mueven con menos pasos por segundo."),
     ("Docked power", "Potencia con base"),
+    ("Doesn't change the image: PengVIn spreads all the game's work across the threads, as on dual-cluster Ryzen chips.", "No cambia la imagen: PengVIn reparte todo el trabajo del juego entre los hilos, como en los Ryzen de dos bloques."),
+    ("Doesn't change the image: decides which processor cores send work to the graphics card.", "No cambia la imagen: decide qué núcleos del procesador mandan el trabajo a la gráfica."),
+    ("Doesn't change the image: tasks that a single game thread used to do are spread across the ones that are free.", "No cambia la imagen: tareas que hacía un solo hilo del juego se reparten entre los que están libres."),
+    ("Doesn't change the image: the processor starts the next frame without waiting for the graphics card to finish the previous one.", "No cambia la imagen: el procesador empieza el siguiente fotograma sin esperar a que la gráfica termine el anterior."),
+    ("Doesn't change the image: the threads that set the fps don't go to sleep during short waits.", "No cambia la imagen: los hilos que marcan los fps no se duermen en las esperas cortas."),
+    ("Doesn't change the image: the two threads that set the fps stay on the fast cores.", "No cambia la imagen: los dos hilos que marcan los fps se quedan en los núcleos rápidos."),
     ("Doubling the width doubles the pixels the GPU stores for each reflection.", "Doblar el ancho dobla los píxeles que guarda la gráfica por cada reflejo."),
     ("Drawing a more detailed second view costs GPU time when a mirror is visible.", "Dibujar una segunda vista con más detalle cuesta gráfica cuando se ve un espejo."),
     ("Drawing and loading more scenery puts extra load on the CPU and GPU.", "Dibujar y cargar más escenario da más trabajo al procesador y a la gráfica."),
@@ -247,14 +299,19 @@ static TABLE: &[(&str, &str)] = &[
     ("Drawing more ground detail can cost GPU time in open areas.", "Dibujar más detalle del suelo puede costar gráfica en zonas abiertas."),
     ("Drawing more layers of glass can cost GPU time around shopfronts.", "Dibujar más capas de cristal puede costar gráfica cerca de escaparates."),
     ("Driver", "Controlador"),
+    ("Driving: if fps drops near the limit, it stays fixed at it.", "Conduciendo: si los fps caen cerca del límite, se quedan fijos en él."),
+    ("Driving: if fps drops near the limit, it stays fixed at it. Once there's margin again, it rises gradually.", "Conduciendo: si los fps caen cerca del límite, se quedan fijos en él. Cuando vuelve a haber margen, suben poco a poco."),
     ("Drops the finest texture layers at 50% or 25%, softening signs and roads.", "Quita las capas más finas de las texturas al 50 % o al 25 %: carteles y suelos pierden nitidez."),
     ("DualSense Speaker", "Altavoz del DualSense"),
     ("DualSense trigger resistance and vibration.", "Resistencia y vibración de los gatillos del DualSense."),
     ("EXIT GAME", "SALIR DEL JUEGO"),
+    ("Each image goes to the screen as soon as it's ready, without waiting its turn on the desktop. It's for FreeSync, and especially for frame generation. A screen tear may occasionally show.", "Cada imagen sale a la pantalla en cuanto está lista, sin esperar turno en el escritorio. Es para FreeSync, y sobre todo para la generación de fotogramas. Alguna vez puede verse un corte en la imagen."),
     ("Each step down saves a little GPU time.", "Cada nivel menos ahorra un poco de gráfica."),
     ("Effects", "Efectos"),
     ("Enlarges or shrinks the HUD and minimap without zooming the scene.", "Agranda o encoge el HUD y el minimapa sin acercar la escena."),
     ("Every add-on reads as owned. Off, none does.", "Todos los complementos cuentan como comprados. Apagado, ninguno."),
+    ("Everything at once", "Todo a la vez"),
+    ("Everything you see moves the same as always: it only saves on what's outside the camera and on what's still.", "Todo lo que ves se mueve igual que siempre: solo se ahorra en lo que queda fuera de la cámara y en lo que está quieto."),
     ("Exit Game", "Salir del juego"),
     ("Extends the distance at which individual blades and tufts stay visible.", "Aumenta la distancia a la que se ven las briznas y matas de hierba."),
     ("Extra geometry needs more GPU work and can raise memory use.", "La geometría extra da más trabajo a la gráfica y puede gastar más memoria."),
@@ -265,10 +322,16 @@ static TABLE: &[(&str, &str)] = &[
     ("FSR Sharpness", "Nitidez de FSR"),
     ("Fades just the backdrop except with unpaced FSR frame generation.", "Atenúa solo el fondo, salvo con la generación FSR sin ritmo."),
     ("Fades the whole panel except with unpaced FSR frame generation.", "Atenúa todo el panel, salvo con la generación FSR sin ritmo."),
+    ("Fast Simulation", "Simulación rápida"),
+    ("Fast Simulation in shootouts", "Simulación rápida en tiroteos"),
+    ("Fast Simulation: only what you can't see", "Simulación rápida: solo lo que no ves"),
+    ("Fast handoff", "Relevo rápido"),
     ("Fast shaders", "Shaders rápidos"),
     ("Fast simulation", "Simulación rápida"),
+    ("Fast submission", "Envío rápido"),
     ("Fewer", "Menos"),
     ("Fewer and Fewest leave out more small objects.", "Menos y Mínimos quitan más objetos pequeños."),
+    ("Fewer polygons at speed", "Menos polígonos a velocidad"),
     ("Fewest", "Mínimos"),
     ("Field of view, first person in vehicles", "Visión en primera persona, en coche"),
     ("Field of view, first person on foot", "Visión en primera persona, a pie"),
@@ -283,6 +346,7 @@ static TABLE: &[(&str, &str)] = &[
     ("Finer steps through fog and clouds can raise GPU load.", "Calcular nubes y niebla con más detalle puede cargar más la gráfica."),
     ("Finish Capture", "Acabar la captura"),
     ("Finish Recording", "Acabar la grabación"),
+    ("Finished: everything is back the way you had it.", "Ha terminado: todo vuelve a estar como lo tenías."),
     ("First person", "Primera persona"),
     ("First-Person FOV in Vehicles", "Visión en primera persona, en coche"),
     ("First-Person FOV on Foot", "Visión en primera persona, a pie"),
@@ -290,6 +354,10 @@ static TABLE: &[(&str, &str)] = &[
     ("Fixed noise pattern", "Patrón de grano fijo"),
     ("Follow the title or choose a fixed light bar color.", "El del juego o un color fijo para la barra de luz."),
     ("Follows the outlines of objects blocking sunlight and nearby lamps more closely.", "Sigue mejor el contorno de lo que tapa el sol y las luces cercanas."),
+    ("For FreeSync. Aims to make frame generation steadier; it doesn't give more fps.", "Para FreeSync. Busca que la generación de fotogramas vaya más regular; no da más fps."),
+    ("For both limits. If the game can't hold yours, it drops by itself to the step it can hold (40, 35 or 30), with no sudden jumps. When there's margin, it rises again.", "Para los dos límites. Si el juego no aguanta el tuyo, baja solo al escalón que sí aguante (40, 35 o 30), sin saltos. Cuando hay margen, vuelve a subir."),
+    ("For both limits: if the game can't hold yours, it drops by itself to the step it can hold (40, 35 or 30).", "Para los dos límites: si el juego no aguanta el tuyo, baja solo al escalón que sí aguante (40, 35 o 30)."),
+    ("Fraction of the usual detail at max speed. With 1 the detail stays the same.", "Fracción del detalle habitual a la velocidad máxima. Con 1 se mantiene el detalle."),
     ("Frame Generation", "Generación de fotogramas"),
     ("Frame Rate Limit", "Límite de fps"),
     ("Frame Timing", "Ritmo de fotogramas"),
@@ -300,20 +368,27 @@ static TABLE: &[(&str, &str)] = &[
     ("Frames per rendered frame", "Imágenes por fotograma real"),
     ("Frames that would miss a refresh can be skipped, limiting displayed FPS.", "Las imágenes que no llegan a un refresco se pueden saltar, lo que limita los fps en pantalla."),
     ("From the base config.", "De la configuración base."),
+    ("From this speed the reduction starts.", "A partir de esta velocidad empieza la reducción."),
     ("Full", "Completo"),
+    ("Full ahead", "Adelantar entero"),
+    ("Full scheduler", "Planificador completo"),
     ("Full-resolution Ray Regeneration", "Regeneración de rayos a resolución completa"),
     ("Full-resolution reflections can add substantial GPU work with ray tracing on.", "Los reflejos a resolución completa pueden dar mucho trabajo a la gráfica."),
     ("Fullscreen", "Pantalla completa"),
     ("Fullscreen or windowed.", "Pantalla completa o en ventana."),
     ("Fur display quality", "Calidad del pelaje"),
     ("GAME", "JUEGO"),
+    ("GIVES FPS", "DA FPS"),
     ("GPU Wait", "Esperar a la gráfica"),
     ("GPU Wait can lower FPS and needs frame latency set to 1.", "Esperar a la gráfica puede bajar los fps y necesita los fotogramas en cola a 1."),
     ("GPU Wait can reduce input lag at the cost of frame rate.", "Esperar a la gráfica puede reducir el retraso del mando a cambio de fps."),
     ("GPU-Timed", "Según la gráfica"),
     ("GRAPHICS", "GRÁFICOS"),
     ("Game", "Juego"),
+    ("Game on fast", "Juego en rápidos"),
+    ("Game on fast cores", "Juego en núcleos rápidos"),
     ("Gathering and drawing more readings uses a little extra CPU time.", "Recoger y dibujar más datos usa un poco más de procesador."),
+    ("Give this save a name", "Ponle nombre a esta partida"),
     ("Gives individual clumps of grass more distinct shadows.", "Da sombras más definidas a cada mata de hierba."),
     ("Global illumination quality", "Iluminación global"),
     ("Go below the default of 5 to see more streets or above it for a closer view.", "Por debajo de 5 se ven más calles; por encima, más cerca."),
@@ -329,6 +404,7 @@ static TABLE: &[(&str, &str)] = &[
     ("Hair gpu memory budget", "Memoria para el pelo"),
     ("Hair quality", "Calidad del pelo"),
     ("Hair simulation quality", "Movimiento del pelo"),
+    ("Half trigger while aiming", "Medio gatillo al apuntar"),
     ("Hardware", "Equipo"),
     ("Heat Haze", "Calima"),
     ("Heavier models can cost rendered FPS even at the same resolution.", "Los modelos pesados pueden costar fps reales a la misma resolución."),
@@ -363,16 +439,23 @@ static TABLE: &[(&str, &str)] = &[
     ("Higher values smear moving scenery more during turns or fast driving.", "Con valores altos el escenario se difumina más al girar o ir rápido."),
     ("How far away grass is drawn in detail.", "Hasta qué distancia se dibuja la hierba con detalle."),
     ("How far buildings and objects keep their detailed models. Lower values improve performance and use less video memory.", "A qué distancia conservan el detalle edificios y objetos. Más bajo da más fps y gasta menos memoria de vídeo."),
+    ("How far it drops: 45, 40, 35 or 30. The lower, the more margin while aiming.", "Hasta dónde baja: 45, 40, 35 o 30. Cuanto más bajo, más margen al apuntar."),
+    ("How far it drops: 45, 40, 35 or 30. These are real fps: with frame generation at ×2, the counter shows double.", "Hasta dónde baja: 45, 40, 35 o 30. Son fps reales: con la generación de fotogramas a ×2, el contador marca el doble."),
+    ("How long it takes to drop to the limit, in milliseconds. Stock, 300.", "Cuánto tarda en bajar hasta el límite, en milisegundos. De serie, 300."),
+    ("How long the reduction holds when braking. Coming back takes four seconds once there is room, fifteen at most.", "Tiempo que mantiene la reducción al frenar. La vuelta tarda cuatro segundos con margen, con un límite total de quince."),
     ("How much fast movement blurs.", "Cuánto se difumina el movimiento rápido."),
     ("How strongly a wired DualSense's haptics play.", "Con cuánta fuerza vibra un DualSense conectado por cable."),
     ("INPUT", "CONTROLES"),
     ("If you restart now, you will lose all progress since your last save.", "Si reinicias ahora, pierdes todo lo hecho desde la última partida guardada."),
     ("Image and performance", "Imagen y rendimiento"),
+    ("Immediate present", "Salida inmediata"),
     ("Imposter quality", "Árboles y edificios lejanos"),
     ("Input history", "Historial de entrada"),
     ("Install DLSSNR-AMD in Graphics Components and restart.", "Instala DLSSNR-AMD en los componentes gráficos y reinicia."),
     ("Intensity", "Intensidad"),
+    ("It's an official PengVIn option: takes load off the processor in crowded streets.", "Es una opción oficial de PengVIn: quita trabajo al procesador en calles llenas."),
     ("Its saves are kept apart from the others.", "Sus partidas se guardan aparte de las demás."),
+    ("Its saves are stored separately from the others.", "Sus partidas se guardan aparte de las demás."),
     ("Keep the controller active when you switch to another window.", "El mando sigue funcionando al cambiar a otra ventana."),
     ("Keeping detailed cars farther away costs CPU and GPU time in traffic.", "Mantener coches detallados más lejos cuesta procesador y gráfica con tráfico."),
     ("Keeps grain from dancing between frames but can reveal a fixed pattern.", "Evita que el grano baile entre fotogramas, pero puede verse un patrón fijo."),
@@ -392,7 +475,11 @@ static TABLE: &[(&str, &str)] = &[
     ("Late-frame catch-up", "Recuperar fotogramas tardíos"),
     ("Launch options override saved settings.", "Las opciones de arranque mandan sobre lo guardado."),
     ("Layered transparent surfaces can add GPU work when casting shadows.", "Las superficies transparentes en capas pueden dar más trabajo al hacer sombra."),
+    ("Leave it blank to see the name the game gives it.", "Déjalo vacío para ver el nombre que le da el juego."),
     ("Leave it empty to show the title's own name.", "Déjalo vacío para ver el nombre que le da el juego."),
+    ("Leaves margin for the burst of work the game does while aiming.", "Deja margen para el trabajo de golpe que hace el juego al apuntar."),
+    ("Less detail at speed", "Menos detalle a velocidad"),
+    ("Less distant calculation at speed", "Menos cálculo lejano a velocidad"),
     ("Less grain in water reflections.", "Menos grano en los reflejos del agua."),
     ("Lets coloured glass cast a matching tint on the ground behind it.", "Los cristales de color tiñen el suelo que tienen detrás."),
     ("Lets distant lights cast shadows, adding depth to the city at night.", "Las luces lejanas dan sombra, y la ciudad gana profundidad de noche."),
@@ -412,6 +499,11 @@ static TABLE: &[(&str, &str)] = &[
     ("Lighting", "Iluminación"),
     ("Lighting dense particles can cost GPU time in fires and heavy spray.", "Iluminar partículas densas puede costar gráfica con fuego o mucha agua."),
     ("Lighting quality", "Calidad de la iluminación"),
+    ("Limit in car", "Límite en coche"),
+    ("Limit in car: fps", "Límite en coche: fps"),
+    ("Limit with weapon drawn", "Límite con arma"),
+    ("Limit with weapon: drop time", "Límite con arma: bajada"),
+    ("Limit with weapon: fps", "Límite con arma: fps"),
     ("Limits the released textures kept in free VRAM to this many MiB. Empty sizes it automatically and 0 turns it off.", "Límite, en MiB, de las texturas soltadas que se guardan en la memoria de vídeo libre. Vacío, automático; con 0 se apaga."),
     ("Linking the controls has negligible impact on FPS.", "Unir los dos controles no afecta a los fps."),
     ("Lite needs less GPU time than Full.", "Lite gasta menos gráfica que Full."),
@@ -456,6 +548,7 @@ static TABLE: &[(&str, &str)] = &[
     ("Match local detail", "Igualar al detalle local"),
     ("Match monitor", "La del monitor"),
     ("Match peak brightness to the screen to keep detail in bright skies and lamps.", "Ajústalo al de tu pantalla para conservar detalle en cielos y luces."),
+    ("Max speed (km/h)", "Velocidad de máximo (km/h)"),
     ("Max tex upgrades per frame", "Mejoras de textura por fotograma"),
     ("May cap how far bright lights streak across the picture in a fast turn.", "Puede limitar cuánto se alargan las luces en un giro rápido."),
     ("May help ray-traced shadows follow moving vehicles and characters.", "Puede ayudar a que las sombras sigan a vehículos y personajes en marcha."),
@@ -473,6 +566,7 @@ static TABLE: &[(&str, &str)] = &[
     ("Minimal keeps nearby reflections, while Custom lets you pick individual effects.", "Mínimo conserva los reflejos cercanos; Personalizado te deja elegir cada efecto."),
     ("Minimal turns off most ray-traced effects and can make rooms very dark.", "El mínimo quita casi todos los efectos de trazado de rayos y puede dejar los interiores muy oscuros."),
     ("Minimap Zoom", "Zoom del minimapa"),
+    ("Minimum detail", "Detalle mínimo"),
     ("Mirror quality", "Calidad de los espejos"),
     ("Model", "Modelo"),
     ("Model quality", "Calidad del modelo"),
@@ -494,6 +588,7 @@ static TABLE: &[(&str, &str)] = &[
     ("Mouse", "Ratón"),
     ("Mouse Sensitivity", "Sensibilidad del ratón"),
     ("Move past 240 to uncap gameplay.", "Pasa de 240 para quitar el límite."),
+    ("Moves PengVIn's unconfined helper threads to the slow cores to leave the fast cores free for the simulation.", "Pasa a los núcleos lentos los ayudantes sin confinar de PengVIn para dejar los núcleos rápidos libres a la simulación."),
     ("Moves the readings out of the way of the minimap or other HUD elements.", "Aparta los datos del minimapa o de otras partes del HUD."),
     ("Moving the HUD has no meaningful rendering cost.", "Mover el HUD no cuesta rendimiento."),
     ("Multiplier", "Multiplicador"),
@@ -506,10 +601,16 @@ static TABLE: &[(&str, &str)] = &[
     ("Neural rendering", "Renderizado neuronal"),
     ("Neutralises the yellow-green cast so whites and greys look less warm.", "Quita el tono amarillo verdoso: los blancos y grises se ven menos cálidos."),
     ("New Playthrough", "Historia nueva"),
+    ("New playthrough", "Historia nueva"),
+    ("New textures per frame while you aim. 0: off, as the game ships. 150: our setting. Try it without half trigger, to see which of the two works.", "Texturas nuevas por fotograma mientras apuntas. 0: apagado, como viene el juego. 150: nuestro reparto. Pruébalo sin el medio gatillo, para saber cuál de los dos funciona."),
     ("No Saves Yet", "Aún no hay partidas"),
+    ("No comparison possible: an fps limit is on. Turn it off and play some more.", "Así no se puede comparar: hay un límite de fps puesto. Quítalo y juega otro rato."),
+    ("No difference", "No se nota"),
     ("No mod settings or hotkeys registered.", "Ningún mod tiene ajustes ni atajos."),
     ("None", "Ninguno"),
     ("Not applied with frame generation.", "No se aplica con la generación de fotogramas."),
+    ("Not enough data, play more", "Faltan datos, juega más"),
+    ("Not sure yet, play more", "Sin seguridad, juega más"),
     ("OVERLAYS", "PANELES"),
     ("Off", "Apagado"),
     ("Off (Native)", "Apagado (nativa)"),
@@ -520,7 +621,16 @@ static TABLE: &[(&str, &str)] = &[
     ("On", "Encendido"),
     ("On GPUs without fast FP8 support, try INT8 or Lite to raise FPS.", "En gráficas sin FP8 rápido, prueba INT8 o Lite para ganar fps."),
     ("On an HDR display, bright lights stand out while shadows keep their detail.", "En una pantalla HDR, las luces destacan y las sombras conservan el detalle."),
+    ("On foot and with a firearm, even if you press L2 all the way, the game only gets half. Smooths the stutter when aiming. Doesn't affect the brake, the fishing rod, the binoculars, the grenades or the sniper scopes.", "A pie y con un arma de fuego, aunque aprietes L2 a fondo, al juego le llega la mitad. Suaviza el tirón al apuntar. No toca el freno, la caña, los prismáticos, las granadas ni las miras de francotirador."),
+    ("On foot: when you draw your weapon, fps drops gradually to the limit and stays fixed there. When you holster it, it rises again.", "A pie: al sacar el arma, los fps bajan poco a poco hasta el límite y se quedan fijos ahí. Al guardarla, vuelven a subir."),
+    ("On foot: when you draw your weapon, fps drops gradually to the limit and stays fixed. When you holster it, it rises again.", "A pie: al sacar el arma, los fps bajan poco a poco hasta el límite y se quedan fijos. Al guardarla, vuelven a subir."),
+    ("Once there's margin again, it rises gradually.", "Cuando vuelve a haber margen, suben poco a poco."),
+    ("Only applies on processors with fast and slow cores, like recent Intel ones. If it performs worse, go back to \"Stock\".", "Solo vale en procesadores con núcleos rápidos y lentos, como tu i5. Si va peor, vuelve a «Como viene»."),
+    ("Only applies on processors with fast and slow cores, like recent Intel ones. If it performs worse, turn it off.", "Solo vale en procesadores con núcleos rápidos y lentos, como tu i5. Si va peor, apágalo."),
+    ("Only what you can't see", "Solo lo que no ves"),
     ("Orange", "Naranja"),
+    ("Our addition to the official option. Check whether you see distant people or cars moving jerkily; if so, turn it off.", "Añadido nuestro a la opción oficial. Mira si ves gente o coches lejanos a saltitos; si es así, apágalo."),
+    ("Our addition. Needs \"Fast Simulation\" on. Gives less fps than it alone, in exchange for not touching anything visible.", "Añadido nuestro. Necesita «Simulación rápida» encendida. Da menos fps que ella sola, a cambio de no tocar nada visible."),
     ("Output Resolution", "Resolución de salida"),
     ("Overlapping particles can cause brief FPS dips during explosions.", "Muchas partículas juntas pueden bajar los fps un momento en las explosiones."),
     ("Overlaps XeFG with rendering without changing image detail.", "Hace XeFG a la vez que el dibujo, sin cambiar la imagen."),
@@ -536,7 +646,10 @@ static TABLE: &[(&str, &str)] = &[
     ("Peak brightness", "Brillo máximo"),
     ("PengVIn Version", "Versión de PengVIn"),
     ("PengVIn page in pause menu", "PengVIn en el menú de pausa"),
+    ("PengVIn sends work to the graphics card from the processor's slow cores. This moves it to the fast ones, so the graphics card doesn't end up waiting.", "PengVIn manda el trabajo a la gráfica desde los núcleos lentos del procesador. Esto lo pasa a los rápidos, para que la gráfica no se quede esperando."),
     ("PengVIn's startup screen.", "La pantalla de arranque de PengVIn."),
+    ("People on the street", "Gente en la calle"),
+    ("People, cars and sounds that are far away or out of sight update fewer times per second. Whoever is fighting you and what's near you, same as always.", "La gente, los coches y los sonidos que están lejos o no se ven se actualizan menos veces por segundo. Quien pelea contigo y lo que tienes cerca, igual que siempre."),
     ("Performance", "Rendimiento"),
     ("Performance Overlay", "Panel de rendimiento"),
     ("Performance overlay background opacity", "Opacidad del fondo del panel"),
@@ -559,6 +672,7 @@ static TABLE: &[(&str, &str)] = &[
     ("Press F3 to cycle from a simple FPS reading to detailed graphs and back.", "Con F3 pasas de los fps sencillos a las gráficas detalladas, y vuelta."),
     ("Purple", "Morado"),
     ("Quality", "Calidad"),
+    ("Quit Game", "Salir del juego"),
     ("REPORT A PROBLEM", "AVISAR DE UN PROBLEMA"),
     ("RESOLUTION", "RESOLUCIÓN"),
     ("RESTART NOW", "REINICIAR AHORA"),
@@ -600,6 +714,7 @@ static TABLE: &[(&str, &str)] = &[
     ("Removes the detail limit on fog and clouds so their edges can look sharper.", "Quita el límite de detalle de la niebla y las nubes, y sus bordes pueden verse más nítidos."),
     ("Removes the warm yellow-green tint.", "Quita el tono cálido amarillo verdoso."),
     ("Rename Playthrough", "Cambiar nombre de la historia"),
+    ("Rename playthrough", "Cambiar nombre de la historia"),
     ("Renames this playthrough.", "Cambia el nombre de esta historia."),
     ("Render scale", "Escala de renderizado"),
     ("Replace all graphics settings? Distance and motion blur change when you close this menu. The rest apply on next launch.", "¿Cambiar todos los ajustes gráficos? La distancia y el desenfoque de movimiento cambian al cerrar este menú. Lo demás, al volver a abrir el juego."),
@@ -640,12 +755,14 @@ static TABLE: &[(&str, &str)] = &[
     ("Scattering volume quality", "Luz del cielo"),
     ("Screen edges", "En los bordes"),
     ("Searching the picture for reflections adds GPU work near water.", "Buscar reflejos en la imagen da más trabajo a la gráfica cerca del agua."),
+    ("Seconds it holds", "Segundos que aguanta"),
     ("Series S saves video memory, while PS5 Pro adds costly ray-traced shadows.", "Series S ahorra memoria de vídeo; PS5 Pro añade sombras con trazado de rayos, que cuestan mucho."),
     ("Set by a launch option.", "Lo fija una opción de arranque."),
     ("Set to 0 to release the DualSense triggers.", "Ponlo a 0 para dejar libres los gatillos del DualSense."),
     ("Set to 0 to turn off rumble.", "Ponlo a 0 para quitar la vibración."),
     ("Sets the final picture size, including menus, text and the HUD.", "El tamaño final de la imagen, con menús, texto y HUD."),
     ("Sets the starting resolution for built-in TAAU in place of its quality preset.", "Fija la resolución de partida del TAAU propio en vez de su calidad."),
+    ("Several tasks that on your processor a single game thread handles are spread across whichever cores are free. PengVIn already does this on dual-cluster Ryzen chips.", "Varias tareas que en tu procesador hace un solo hilo del juego se reparten entre los que estén libres. PengVIn ya lo hace así en los Ryzen de dos bloques."),
     ("Shadow alpha shadow quality", "Sombras de cristal y humo"),
     ("Shadow alpha tinted shadows", "Sombras teñidas por cristales"),
     ("Shadow grass shadows", "Sombras de la hierba"),
@@ -673,9 +790,12 @@ static TABLE: &[(&str, &str)] = &[
     ("Silver Aardwold needs more GPU time than Small FP8, and the optimized models need less.", "Silver Aardwold gasta más gráfica que Small FP8, y los modelos optimizados gastan menos."),
     ("Simulating more movement can lower FPS around groups of characters.", "Calcular más movimiento puede bajar los fps cerca de grupos de gente."),
     ("Simulating more water movement can lower FPS around moving boats.", "Calcular más movimiento del agua puede bajar los fps cerca de barcos en marcha."),
+    ("Simulation in shootouts", "Simulación en tiroteos"),
+    ("Simulation on fast cores", "Simulación en núcleos rápidos"),
     ("Size of the final picture.", "Tamaño de la imagen final."),
     ("Skin detail", "Detalle de la piel"),
     ("Skip all videos", "Saltar todos"),
+    ("Skip cache flushes", "Sin volcar la caché"),
     ("Skip intro", "Saltar la introducción"),
     ("Skip non-looping videos", "Saltar casi todos"),
     ("Skip videos", "Saltar los vídeos"),
@@ -687,19 +807,29 @@ static TABLE: &[(&str, &str)] = &[
     ("Small Objects", "Objetos pequeños"),
     ("Smooths stepped shadow edges for a softer transition from light to shade.", "Suaviza los bordes escalonados de las sombras."),
     ("Softens light passing through skin so faces look less waxy in close shots.", "Suaviza la luz que atraviesa la piel, para que las caras no parezcan de cera."),
+    ("Some time was under an fps limit: it does not count.", "Hubo ratos con un límite de fps: no cuentan."),
     ("Spaces generated frames across display refreshes.", "Reparte las imágenes generadas entre los refrescos de la pantalla."),
     ("Speakers", "Altavoces"),
     ("Splash screen", "Pantalla de inicio"),
+    ("Spread loose tasks", "Repartir tareas sueltas"),
+    ("Spread tasks", "Repartir tareas"),
     ("Ssro sample count", "Muestras de oclusión de reflejos"),
     ("Standard", "Normal"),
     ("Start Playthrough", "Empezar historia"),
+    ("Start speed (km/h)", "Velocidad de inicio (km/h)"),
     ("Start the story from the beginning? Progress since your last save is lost.", "¿Empezar la historia desde el principio? Se pierde lo hecho desde la última vez que guardaste."),
     ("Starts the story from the beginning in this playthrough.", "Empieza la historia desde el principio."),
     ("Steam Controller HD haptics", "Vibración HD del Steam Controller"),
+    ("Step-down", "Bajada por escalones"),
+    ("Stock", "Como viene"),
+    ("Stock improvements", "Mejoras de serie"),
     ("Stops tearing. Adds some input lag.", "Evita que la imagen se parta. Añade algo de retraso al mando."),
     ("Streaks fast movement to smooth camera turns at the expense of clarity.", "Difumina el movimiento rápido para suavizar los giros, a costa de nitidez."),
+    ("Stutter-free aiming", "Apuntado sin tirón"),
     ("Style", "Estilo"),
     ("Style grading", "Color del estilo"),
+    ("Submission on fast cores", "Envío en núcleos rápidos"),
+    ("Submission only", "Solo el envío"),
     ("Subsurface scatter quality", "Luz a través de la piel"),
     ("Sun shadow quality", "Sombras del sol"),
     ("Switching off the blur saves GPU time in shots that use it.", "Quitarlo ahorra gráfica en las escenas que lo usan."),
@@ -707,24 +837,37 @@ static TABLE: &[(&str, &str)] = &[
     ("Terrain quality", "Calidad del terreno"),
     ("Terrain shadow quality", "Sombras del terreno"),
     ("Tessellation", "Teselación"),
+    ("Test this page's options one at a time while playing, a second and a half each. With just one, the result is more reliable.", "Prueba sola las opciones de esta página mientras juegas, segundo y medio cada una. Con una sola, el resultado es más seguro."),
+    ("Test: keeps the simulation on the fast cores.", "Prueba: mantiene la simulación en los núcleos rápidos."),
     ("Texture Detail", "Detalle de las texturas"),
     ("Texture quality", "Calidad de las texturas"),
     ("Texture streaming quality", "Carga de texturas"),
     ("Textures", "Texturas"),
+    ("Textures per frame while aiming", "Reparto de texturas al apuntar"),
     ("The brightness limit has negligible effect on frame time.", "El límite de brillo no afecta a los fps."),
     ("The colour adjustment adds a small amount of GPU work.", "El ajuste de color da un poco de trabajo a la gráfica."),
+    ("The console needs that; a PC, in theory, doesn't. It's untested: if you see flickering or anything odd, turn it off.", "Eso lo necesita la consola; un PC, en teoría, no. Está sin probar: si ves parpadeos o algo raro, apágalo."),
     ("The depth effect costs more GPU time when a textured wall fills the view.", "El relieve cuesta más gráfica cuando una pared llena la pantalla."),
     ("The extra GPU work can lower rendered FPS, especially at high resolutions.", "El trabajo extra puede bajar los fps reales, sobre todo a mucha resolución."),
     ("The extra pixels can be expensive in GPU time and video memory at 4K.", "Los píxeles extra pueden costar mucha gráfica y memoria de vídeo en 4K."),
     ("The extra sharpening pass typically costs a little GPU time.", "La pasada extra de nitidez suele costar un poco de gráfica."),
+    ("The game forces the processor to write to memory, ahead of time, what it just prepared. The console needs that; a PC doesn't. The image is the same.", "El juego obliga al procesador a escribir en la memoria, antes de tiempo, lo que acaba de preparar. La consola lo necesita; un PC no. La imagen es la misma."),
+    ("The image is the same, but it goes to the screen without waiting its turn. A tear may occasionally show.", "La imagen es la misma, pero sale a la pantalla sin esperar turno. Alguna vez puede verse un corte."),
+    ("The image is the same: the game stops writing to memory, ahead of time, what it just prepared.", "La imagen es la misma: el juego deja de escribir en la memoria, antes de tiempo, lo que acaba de preparar."),
     ("The model still runs at every style, so expect little change in FPS.", "El modelo trabaja igual con todos los estilos: los fps casi no cambian."),
     ("The option itself costs little, though the new view can change GPU load.", "La opción apenas cuesta, aunque la vista nueva puede cambiar el trabajo de la gráfica."),
     ("The panel behind the figures. Not applied with frame generation.", "El fondo que hay detrás de los datos. No se aplica con la generación de fotogramas."),
+    ("The processor starts the next frame without waiting for the graphics card to finish the previous one. Aims for more fps in shootouts, at the cost of a bit more input lag.", "El procesador empieza el siguiente fotograma sin esperar a que la gráfica termine el anterior. Busca más fps en tiroteos, a cambio de algo más de retraso al mando."),
     ("The shading around the edges usually costs very little GPU time.", "El sombreado de los bordes casi no cuesta gráfica."),
+    ("The thread that sends work to the graphics card doesn't go to sleep between submissions, and the game's main threads and their helpers stay briefly awake when waiting: that way there's no need to wait for their core to wake up.", "El hilo que manda el trabajo a la gráfica no se duerme entre envíos, y los principales del juego y sus ayudantes aguantan un momento despiertos cuando esperan: así no hay que esperar a que su núcleo despierte."),
     ("The title can request less shading in plain areas, but every pixel stays shaded.", "El juego puede pedir menos sombreado en zonas lisas, pero se siguen sombreando todos los píxeles."),
+    ("The work distribution PengVIn uses on dual-cluster Ryzen chips, in full: the simulation threads also help prepare the drawing. Requires closing and reopening the game.", "El reparto de trabajo que PengVIn usa en los Ryzen de dos bloques, entero: los hilos de la simulación también ayudan a preparar los dibujos. Pide cerrar y volver a abrir el juego."),
+    ("These are real fps: with frame generation at ×2, the counter shows double.", "Son fps reales: con la generación de fotogramas a ×2, el contador marca el doble."),
     ("Third-Person FOV in Vehicles", "Visión en tercera persona, en coche"),
     ("Third-Person FOV on Foot", "Visión en tercera persona, a pie"),
     ("This brightness adjustment has no meaningful FPS cost.", "Este ajuste de brillo no cuesta fps."),
+    ("This is PengVIn code that comes turned off on Intel. If it performs worse, turn it off.", "Es código de PengVIn que en tu i5 venía apagado. Si va peor, apágalo."),
+    ("This is the boldest test on this page. If the game freezes or performs worse, turn it off.", "Es la prueba más atrevida de esta página. Si el juego se para o va peor, apágalo."),
     ("This provider adds one frame per rendered frame.", "Esta opción añade una imagen por cada fotograma real."),
     ("This resolution takes effect on the next launch. Save it?", "Esta resolución se aplica al volver a abrir el juego. ¿Guardarla?"),
     ("This setting currently saves no GPU work.", "Ahora mismo este ajuste no ahorra nada de gráfica."),
@@ -758,7 +901,9 @@ static TABLE: &[(&str, &str)] = &[
     ("Ultra Performance", "Ultrarrendimiento"),
     ("Ultra Quality", "Ultracalidad"),
     ("Uncapped", "Sin límite"),
+    ("Unclear, try them alone", "Dudosas, pruébalas solas"),
     ("Unlocked", "Sin límite"),
+    ("Untested improvements", "Mejoras sin estrenar"),
     ("Update DLSSNR-AMD in Graphics Components and restart.", "Actualiza DLSSNR-AMD en Componentes gráficos y vuelve a abrir el juego."),
     ("Updating shadows for moving objects may cost GPU time in traffic.", "Actualizar las sombras de lo que se mueve puede costar gráfica con tráfico."),
     ("Updating tracks costs more GPU time on ground that changes shape.", "Actualizar las huellas cuesta más gráfica en suelos que cambian de forma."),
@@ -768,6 +913,7 @@ static TABLE: &[(&str, &str)] = &[
     ("Upscaling", "Reescalado"),
     ("Use Start Playthrough to begin its story here.", "Usa \"Empezar historia\" para empezarla aquí."),
     ("Uses DLSS to clean up speckles in ray-traced light and reflections.", "Usa DLSS para limpiar el grano de luces y reflejos con trazado de rayos."),
+    ("Uses a bit more processor while playing. If it performs worse, turn it off.", "Gasta algo más de procesador mientras juegas. Si va peor, apágalo."),
     ("Uses a little more GPU time when water fills the screen.", "Gasta un poco más de gráfica cuando el agua llena la pantalla."),
     ("Uses faster shaders designed to keep the same colours, lighting and effects.", "Usa shaders más rápidos pensados para conservar los mismos colores, luces y efectos."),
     ("Uses less video memory and bandwidth while input history is on.", "Gasta menos memoria de vídeo con el historial de entrada encendido."),
@@ -798,8 +944,16 @@ static TABLE: &[(&str, &str)] = &[
     ("Wayland and X11 can differ in frame pacing and input lag.", "Wayland y X11 pueden cambiar el ritmo de las imágenes y el retraso del mando."),
     ("Weapon max texture quality", "Texturas de las armas"),
     ("Wet streets can cost more GPU time when many surfaces reflect the scene.", "Las calles mojadas pueden costar más gráfica cuando muchas superficies reflejan."),
+    ("What's far away or out of sight moves one frame in two, even when the game is struggling.", "Lo que está lejos o fuera de la vista se mueve un fotograma sí y otro no, también cuando el juego va justo."),
+    ("When aiming, spreads the texture load across several frames instead of doing it all at once. No fps are lost; textures take about two seconds to sharpen.", "Al apuntar, reparte la carga de texturas entre varios fotogramas en vez de hacerla de golpe. No se pierden fps; las texturas tardan unos dos segundos en afinarse."),
+    ("When driving fast in busy areas, anything past 15 meters switches to its simple models sooner. Nothing disappears sooner, and there are the same cars and the same people.", "Al conducir rápido en zonas cargadas, lo que está a más de 15 metros usa antes sus modelos sencillos. Nada desaparece antes, y hay los mismos coches y la misma gente."),
+    ("When driving fast in busy areas, this reduces overall detail. Check whether signs pop in suddenly.", "Al conducir rápido en zonas cargadas, reduce el detalle general. Comprueba si aparecen señales de golpe."),
+    ("When there's margin, it rises gradually again.", "Cuando hay margen, vuelve a subir poco a poco."),
+    ("Where fps stays fixed in a car: 45, 40, 35 or 30.", "Dónde se quedan fijos los fps en coche: 45, 40, 35 o 30."),
+    ("Where it stays: 45, 40, 35 or 30. These are real fps: with frame generation at ×2, the counter shows double.", "Dónde se queda: 45, 40, 35 o 30. Son fps reales: con la generación de fotogramas a ×2, el contador marca el doble."),
     ("Where the overlay sits.", "Dónde se pone el panel."),
     ("Which output resolutions are listed.", "Qué resoluciones de salida aparecen en la lista."),
+    ("While you play, turns this page's options on and off, a few seconds each, and notes which gives more fps. Play a 5 to 10 minute shootout, with no limits or frame generation. It may cause a stutter when switching. Stock improvements: what the ones PengVIn ships give. Untested improvements: the ones its author left off without testing; save your game first and watch for image glitches.", "Mientras juegas, enciende y apaga las opciones de esta página, unos segundos cada una, y apunta cuál da más fps. Juega un tiroteo de 5 a 10 minutos, sin límites ni generación de fotogramas. Puede dar algún tirón al cambiar. Mejoras de serie: qué dan las que trae PengVIn. Mejoras sin estrenar: las que su autor dejó apagadas sin probar; guarda la partida antes y mira si la imagen falla."),
     ("White", "Blanco"),
     ("Widen the view from the driver's seat to see more of the cabin and side roads.", "Más ancho deja ver más del interior y de las calles laterales."),
     ("Widen the view to see more around your character while walking.", "Más ancho deja ver más alrededor del personaje al andar."),
@@ -809,8 +963,12 @@ static TABLE: &[(&str, &str)] = &[
     ("Window system", "Sistema de ventanas"),
     ("Windowed", "En ventana"),
     ("Wired controllers only. When off, sounds play through the main audio output.", "Solo mandos por cable. Apagado, el sonido sale por el audio normal."),
+    ("With \"Fast Simulation\", distant things update less often. It's suspended during chases.", "Con Simulación rápida, actualiza menos veces lo lejano. Se suspende durante persecuciones."),
+    ("With more time, the drop is less noticeable, but it arrives later.", "Con más tiempo, la bajada se nota menos, pero llega más tarde."),
+    ("With no limits or frame generation. The result shows right here. When done, set it back to \"Off\".", "Sin límites ni generación de fotogramas. El resultado sale aquí mismo. Al acabar, ponla en «No»."),
     ("With ray-traced lighting on, improves the colour and detail of light in shade.", "Con la iluminación por trazado de rayos, mejora el color y el detalle de la luz en la sombra."),
     ("With upscaling off, TAA smooths jagged edges but can soften moving detail.", "Sin reescalado, el TAA suaviza los bordes, pero puede emborronar lo que se mueve."),
+    ("Work a frame ahead", "Adelantar fotogramas"),
     ("World", "Mundo"),
     ("World height shadow quality", "Sombras lejanas del terreno"),
     ("Writes system and settings details to pengvin-menu.log.", "Escribe los datos del equipo y de los ajustes en pengvin-menu.log."),
@@ -855,6 +1013,13 @@ mod tests {
     }
 
     #[test]
+    fn the_comparison_is_told_in_spanish() {
+        assert_eq!(spanish("Results after 6 min of play:"), "Resultado con 6 min de juego:");
+        assert_eq!(spanish("Fast Simulation: +1.5 fps. GIVES FPS"), "Simulación rápida: +1,5 fps. DA FPS");
+        assert_eq!(spanish("No difference: Fast submission, Skip cache flushes"), "No se nota: Envío rápido, Sin volcar la caché");
+    }
+
+    #[test]
     fn what_has_no_spanish_shows_as_it_is() {
         for shown in ["DLSS", "FSR 2×", "60", "Gone Fishing (3%)", ""] {
             assert_eq!(spanish(shown), shown);
@@ -865,8 +1030,7 @@ mod tests {
     fn every_help_of_a_row_is_put_in_spanish() {
         let missing: Vec<_> = crate::settings::layout::sections()
             .flatten()
-            // Ours are written in Spanish.
-            .filter(|row| row.ui == crate::settings::layout::Ui::Both && row.section != "Pruebas")
+            .filter(|row| row.ui == crate::settings::layout::Ui::Both)
             .filter_map(|row| crate::graphics_ui::impact::lookup(row.key))
             .flat_map(|impact| [impact.visual, impact.performance])
             .filter(|help| whole(help).is_none())

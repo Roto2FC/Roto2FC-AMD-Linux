@@ -665,3 +665,8 @@ It is not made or supported by PengVIn's authors.
 
 Parts of `apps/pengvin/src/title/console_pace*`, `ahead.rs` and `used_counts.rs` come from Coroq 1.6.0,
 Copyright (C) 2026 the Coroq contributors, GPL-3.0-or-later. Each file says so at its top.
+
+`assets/splash.svg` and `assets/splash-xmas.svg` contain "Roto 2" by Kizar, from Wikimedia Commons
+(https://commons.wikimedia.org/wiki/File:Roto2.svg), licensed under CC BY-SA 3.0
+(https://creativecommons.org/licenses/by-sa/3.0/). It was scaled, and text was added below it; those two
+files are under the same licence. The small line of text uses outlines of DejaVu Sans Bold (DejaVu Fonts License).

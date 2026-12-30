@@ -616,10 +616,10 @@ fn ask(hash: u32) -> bool {
             return true;
         };
         let asked = match hash {
-            ACT_NEW => ("Historia nueva", "Sus partidas se guardan aparte de las demás.", String::new(), None),
+            ACT_NEW => ("New playthrough", "Its saves are stored separately from the others.", String::new(), None),
             ACT_RENAME => {
                 let current = tab.playthroughs.get(tab.shown).map_or_else(String::new, |p| p.name.clone());
-                ("Cambiar nombre de la historia", "", current, None)
+                ("Rename playthrough", "", current, None)
             }
             _ => {
                 let Some(save) = tab.saves.get((hash & ((1 << ROW_BITS) - 1)) as usize) else {
@@ -627,7 +627,7 @@ fn ask(hash: u32) -> bool {
                     return true;
                 };
                 let key = (tab.shown, save.page, save.slot.clone());
-                ("Ponle nombre a esta partida", "Déjalo vacío para ver el nombre que le da el juego.", save.name.clone().unwrap_or_default(), Some(key))
+                ("Give this save a name", "Leave it blank to see the name the game gives it.", save.name.clone().unwrap_or_default(), Some(key))
             }
         };
         (asked.0, asked.1, asked.2, asked.3, tab.shown)

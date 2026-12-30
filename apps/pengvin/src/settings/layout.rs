@@ -47,7 +47,7 @@ macro_rules! rows {
 
 rows! {
     "General" {
-        "Pruebas": [
+        "Roto2FC": [
             "title.haste_models" Both Live,
             "title.haste_detail" Both Live,
             "title.haste_rates" Both Live,
