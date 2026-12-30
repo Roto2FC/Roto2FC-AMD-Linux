@@ -4,7 +4,7 @@ An unofficial build of PengVIn (`rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b` on Radicle) 
 
 It contains no game files. You need your own copy of the game.
 
-**First test version: it has only run on one PC** (14600KF, RX 9070 XT, CachyOS).
+**First test version: it has only run on one PC** (14600KF, RX 9070 XT, 32 GB RAM at 3200, CachyOS).
 
 ## Results
 
