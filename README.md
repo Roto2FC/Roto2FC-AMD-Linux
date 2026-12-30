@@ -42,7 +42,7 @@ The built-in updater is disabled, so it can't replace this build with the offici
 You need what PengVIn needs: Linux, a CPU with AVX2 and an AMD RDNA 2, 3 or 4 card. PengVIn itself doesn't have to be installed.
 
 ```sh
-curl -LO https://github.com/Roto2FC/Roto2FC-AMD-Linux/raw/download/Roto2FC-AMD-Linux-0.1.tar.zst
+curl -LO https://github.com/Roto2FC/Roto2FC-AMD-Linux/releases/download/v0.1/Roto2FC-AMD-Linux-0.1.tar.zst
 tar xf Roto2FC-AMD-Linux-0.1.tar.zst
 cd Roto2FC-AMD-Linux-0.1
 ./install.sh
